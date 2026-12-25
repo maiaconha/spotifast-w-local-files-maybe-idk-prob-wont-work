@@ -1,8 +1,10 @@
 //! User preferences, stored as one readable JSON file.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+
+use crate::local_files::{LOCAL_FILES_URI, StandardFolders};
 
 /// Local Library identity only. Never sent to Spotify as a context URI.
 pub const LIKED_SONGS_KEY: &str = "spotifast:liked-songs";
@@ -228,6 +230,98 @@ impl ProxyPreferences {
     }
 }
 
+/// The folders local files are read from, each with its own switch, as in
+/// Spotify's own app.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LocalFilesSettings {
+    /// Whether the library shows local files at all. macOS asks before an app
+    /// reads the Downloads folder, so there it is off until chosen.
+    pub show: bool,
+    pub downloads: bool,
+    pub music: bool,
+    /// Folders added here, read while on.
+    pub folders: Vec<LocalFolder>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LocalFolder {
+    pub path: String,
+    #[serde(default = "folder_on")]
+    pub on: bool,
+}
+
+fn folder_on() -> bool {
+    true
+}
+
+impl Default for LocalFilesSettings {
+    fn default() -> Self {
+        Self {
+            show: !cfg!(target_os = "macos"),
+            downloads: true,
+            music: true,
+            folders: Vec::new(),
+        }
+    }
+}
+
+impl LocalFilesSettings {
+    /// The folders to read now, each once.
+    pub fn sources(&self, standard: &StandardFolders) -> Vec<PathBuf> {
+        if !self.show {
+            return Vec::new();
+        }
+        let standard = [
+            standard.downloads.clone().filter(|_| self.downloads),
+            standard.music.clone().filter(|_| self.music),
+        ];
+        let added = self
+            .folders
+            .iter()
+            .filter(|folder| folder.on && !folder.path.trim().is_empty())
+            .map(|folder| PathBuf::from(&folder.path));
+        let mut sources: Vec<PathBuf> = Vec::new();
+        for folder in standard.into_iter().flatten().chain(added) {
+            if !sources.contains(&folder) {
+                sources.push(folder);
+            }
+        }
+        sources
+    }
+
+    /// Moves added folders that have a switch of their own to that switch.
+    pub fn adopt(&mut self, standard: &StandardFolders) {
+        let (own, added): (Vec<_>, Vec<_>) = std::mem::take(&mut self.folders)
+            .into_iter()
+            .partition(|folder| standard.contains(Path::new(&folder.path)));
+        self.folders = added;
+        for folder in own.iter().filter(|folder| folder.on) {
+            let show = self.show;
+            self.add(Path::new(&folder.path), standard);
+            self.show = show;
+        }
+    }
+
+    /// Turns `folder` on, adding it unless it has a switch already.
+    pub fn add(&mut self, folder: &Path, standard: &StandardFolders) {
+        self.show = true;
+        let path = folder.to_string_lossy();
+        if standard.downloads.as_deref() == Some(folder) {
+            self.downloads = true;
+        } else if standard.music.as_deref() == Some(folder) {
+            self.music = true;
+        } else if let Some(held) = self.folders.iter_mut().find(|held| held.path == path) {
+            held.on = true;
+        } else {
+            self.folders.push(LocalFolder {
+                path: path.into_owned(),
+                on: true,
+            });
+        }
+    }
+}
+
 /// An equalizer preset saved by name: the preamp and the ten bands, so a
 /// headphone correction curve keeps the headroom it needs.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -288,8 +382,11 @@ pub struct Settings {
     pub audio_buffer_ms: u32,
     pub audio_cache: bool,
     pub audio_cache_mb: u64,
-    /// The folder, searched with its subfolders, that a playlist's
-    /// `spotify:local:` songs play from; `None` plays none.
+    /// Which folders on this computer hold local files.
+    pub local_files: LocalFilesSettings,
+    /// The one folder earlier versions read; `load` moves it to
+    /// `local_files`.
+    #[serde(skip_serializing)]
     pub local_files_folder: Option<String>,
     pub theme: ThemeChoice,
     /// The interface language; older files without it follow the system.
@@ -384,6 +481,8 @@ pub struct Settings {
     pub pinned_contexts: Vec<String>,
     /// Older settings keep Liked Songs first until it is moved or unpinned.
     pub liked_songs_pinned: bool,
+    /// Whether Local Files stays at the top of the library.
+    pub local_files_pinned: bool,
     /// The sidebar's own playlist order, set by dragging rows. Kept while
     /// another sort is selected; empty means no saved local arrangement.
     pub sidebar_order: Vec<String>,
@@ -512,6 +611,7 @@ impl Default for Settings {
             autoplay: true,
             gapless: true,
             audio_device: None,
+            local_files: LocalFilesSettings::default(),
             local_files_folder: None,
             audio_buffer_ms: default_buffer_ms(),
             audio_cache: true,
@@ -553,6 +653,7 @@ impl Default for Settings {
             newest_run: None,
             pinned_contexts: Vec::new(),
             liked_songs_pinned: true,
+            local_files_pinned: true,
             sidebar_order: Vec::new(),
             library_sort: std::collections::BTreeMap::new(),
             library_by_you: false,
@@ -604,14 +705,6 @@ fn default_buffer_ms() -> u32 {
 }
 
 impl Settings {
-    /// The local files folder, when one is set.
-    pub fn local_files_folder(&self) -> Option<std::path::PathBuf> {
-        self.local_files_folder
-            .as_deref()
-            .filter(|folder| !folder.trim().is_empty())
-            .map(std::path::PathBuf::from)
-    }
-
     /// The one palette shown whatever the system's appearance: a chosen
     /// palette file, or Omarchy's while Follow system follows it.
     pub(crate) fn fixed_palette(&self) -> Option<crate::theme::Palette> {
@@ -682,12 +775,38 @@ impl Settings {
         }
     }
 
+    /// Turns Local Files on for the folder an earlier version played from.
+    fn migrate_local_files(&mut self) {
+        let Some(folder) = self.local_files_folder.take() else {
+            return;
+        };
+        if folder.trim().is_empty() || self.local_files != LocalFilesSettings::default() {
+            return;
+        }
+        self.local_files = LocalFilesSettings {
+            show: true,
+            folders: vec![LocalFolder {
+                path: folder,
+                on: true,
+            }],
+            ..LocalFilesSettings::default()
+        };
+    }
+
     pub fn library_pins(&self) -> Vec<String> {
         let mut pins = self.pinned_contexts.clone();
+        let local_files = self.local_files.show && self.local_files_pinned;
+        if !local_files {
+            pins.retain(|key| key != LOCAL_FILES_URI);
+        }
         if !self.liked_songs_pinned {
             pins.retain(|key| key != LIKED_SONGS_KEY);
         } else if !pins.iter().any(|key| key == LIKED_SONGS_KEY) {
             pins.insert(0, LIKED_SONGS_KEY.into());
+        }
+        // Local Files starts above everything, as in Spotify's own app.
+        if local_files && !pins.iter().any(|key| key == LOCAL_FILES_URI) {
+            pins.insert(0, LOCAL_FILES_URI.into());
         }
         pins
     }
@@ -703,6 +822,7 @@ impl Settings {
                     Self::default()
                 });
                 settings.migrate_proxy(text);
+                settings.migrate_local_files();
                 settings.forget_unusable_screen_rate();
                 settings.proxy_password_legacy = !settings.proxy_password.is_empty();
                 settings
@@ -1344,9 +1464,10 @@ mod tests {
 
     #[test]
     fn older_library_settings_keep_liked_songs_ahead_of_existing_pins() {
-        let settings: Settings = serde_json::from_str(
+        let mut settings: Settings = serde_json::from_str(
             r#"{"pinned_contexts":["spotify:playlist:one"],"sidebar_order":["spotify:playlist:two"]}"#,
         ).unwrap();
+        settings.local_files.show = false;
         assert!(settings.liked_songs_pinned);
         assert_eq!(
             settings.library_pins(),
@@ -1370,6 +1491,71 @@ mod tests {
         let again: Settings =
             serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
         assert_eq!(again.eq_user_presets, settings.eq_user_presets);
+    }
+
+    /// The one folder an earlier version read keeps playing, now one of
+    /// several, and its key is not written again.
+    #[test]
+    fn the_one_local_files_folder_becomes_the_first_of_several() {
+        use super::{LocalFolder, StandardFolders};
+        let mut settings: Settings =
+            serde_json::from_str(r#"{"local_files_folder":"D:\\"}"#).unwrap();
+        settings.migrate_local_files();
+        assert!(settings.local_files.show);
+        let folder = |path: &str, on| LocalFolder {
+            path: path.into(),
+            on,
+        };
+        assert_eq!(settings.local_files.folders, [folder("D:\\", true)]);
+        let json = serde_json::to_string(&settings).unwrap();
+        assert!(!json.contains("local_files_folder"));
+        let mut again: Settings = serde_json::from_str(&json).unwrap();
+        again.migrate_local_files();
+        assert_eq!(again.local_files, settings.local_files);
+
+        let standard = StandardFolders {
+            downloads: Some("/you/Downloads".into()),
+            music: Some("/you/Music".into()),
+        };
+        let files = &mut settings.local_files;
+        assert_eq!(files.sources(&standard).len(), 3);
+        // A folder with a switch of its own uses that one.
+        files.music = false;
+        files.folders.push(folder("/you/Music", true));
+        files.adopt(&standard);
+        assert!(files.music);
+        assert_eq!(files.folders.len(), 1);
+        files.downloads = false;
+        files.add(std::path::Path::new("/you/Downloads"), &standard);
+        assert!(files.downloads);
+        // A folder turned off and chosen again is turned on.
+        files.folders[0].on = false;
+        assert_eq!(files.sources(&standard).len(), 2);
+        files.add(std::path::Path::new("D:\\"), &standard);
+        assert_eq!(files.folders, [folder("D:\\", true)]);
+        files.show = false;
+        assert!(files.sources(&standard).is_empty());
+    }
+
+    /// Local Files starts above every pin, stays where it is moved to, and
+    /// goes from the pins while the library does not show it.
+    #[test]
+    fn local_files_starts_at_the_top_of_the_library() {
+        use super::{LIKED_SONGS_KEY, LOCAL_FILES_URI};
+        let mut settings: Settings =
+            serde_json::from_str(r#"{"pinned_contexts":["spotify:playlist:a"]}"#).unwrap();
+        settings.local_files.show = true;
+        assert_eq!(
+            settings.library_pins(),
+            [LOCAL_FILES_URI, LIKED_SONGS_KEY, "spotify:playlist:a"]
+        );
+        settings.pinned_contexts = vec![LIKED_SONGS_KEY.into(), LOCAL_FILES_URI.into()];
+        assert_eq!(settings.library_pins(), [LIKED_SONGS_KEY, LOCAL_FILES_URI]);
+        settings.local_files_pinned = false;
+        assert_eq!(settings.library_pins(), [LIKED_SONGS_KEY]);
+        settings.local_files_pinned = true;
+        settings.local_files.show = false;
+        assert_eq!(settings.library_pins(), [LIKED_SONGS_KEY]);
     }
 
     #[test]

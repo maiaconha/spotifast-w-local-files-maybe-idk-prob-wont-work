@@ -124,6 +124,8 @@ pub enum Page {
     NewReleases,
     Search,
     LikedSongs,
+    /// The songs in the local files folders on this computer.
+    LocalFiles,
     Albums,
     Artists,
     Podcasts,
@@ -148,6 +150,7 @@ impl Page {
             Page::NewReleases => "new-releases".into(),
             Page::Search => "search".into(),
             Page::LikedSongs => "liked".into(),
+            Page::LocalFiles => "local-files".into(),
             Page::Albums => "albums".into(),
             Page::Artists => "artists".into(),
             Page::Podcasts => "podcasts".into(),
@@ -170,6 +173,7 @@ impl Page {
             "new-releases" => Page::NewReleases,
             "search" => Page::Search,
             "liked" => Page::LikedSongs,
+            "local-files" => Page::LocalFiles,
             "albums" => Page::Albums,
             "artists" => Page::Artists,
             "podcasts" => Page::Podcasts,
@@ -1158,6 +1162,8 @@ pub enum SortColumn {
     Added,
     Duration,
     AddedBy,
+    /// When a local file was last changed, on the Local Files page.
+    FileDate,
     /// Spotify's play count, where the list shows one.
     Plays,
     /// The list's own order, for playing it reversed from the # heading.
@@ -1649,11 +1655,12 @@ pub enum Action {
     /// Windows: draw Spotifast's own title bar instead of the standard one.
     SetCustomTitlebar(bool),
     OpenSkinsFolder,
-    /// Pick the folder a playlist's local files play from.
+    /// Pick a folder to add to those local files are read from.
     ChooseLocalFilesFolder,
-    /// Stop playing local files.
-    ForgetLocalFilesFolder,
-    OpenLocalFilesFolder,
+    /// Which folders local files are read from, as Settings has them now.
+    SetLocalFiles(crate::settings::LocalFilesSettings),
+    /// Open one of the folders local files are read from.
+    OpenLocalFolder(std::path::PathBuf),
     /// Pick a different skin each time the mini player opens.
     SetRandomSkin(bool),
     /// Cycle bars, scope, and off.

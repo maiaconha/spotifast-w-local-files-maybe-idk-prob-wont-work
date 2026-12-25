@@ -24,6 +24,7 @@ use crate::credentials::{
 };
 use crate::http::Http;
 use crate::images::ArtLoader;
+use crate::local_files::LocalFiles;
 use crate::model::{PlaylistCache, TopPeriod};
 use crate::paths::AppDirs;
 use crate::player::{
@@ -53,14 +54,6 @@ const EPISODE_ACCESS_BATCH: usize = 50;
 const EPISODE_ACCESS_TIMEOUT: Duration = Duration::from_secs(20);
 /// How long resolving a radio station and its songs may take.
 const RADIO_TIMEOUT: Duration = Duration::from_secs(20);
-
-/// The songs in `folder` and its subfolders by the `spotify:local:` URIs
-/// they play for, found exactly as the player finds them, so the songs a
-/// playlist lists that will play are the ones shown as playable, and each
-/// one's file can be read for its cover and lyrics.
-fn local_files(folder: &std::path::Path) -> crate::app::LocalFiles {
-    librespot_playback::local_file::create_local_file_lookup(&[folder.to_path_buf()]).into()
-}
 /// Newest episodes read from each saved podcast for Home's podcast shelf.
 const HOME_EPISODES_PER_SHOW: u32 = 5;
 pub const PLAYLIST_PAGE_SIZE: u32 = 50;
@@ -847,9 +840,15 @@ pub enum Command {
         selected:
             std::pin::Pin<Box<dyn std::future::Future<Output = Option<rfd::FileHandle>> + Send>>,
     },
-    /// Find the songs in the local files folder, off the UI thread, as the
+    /// Find the songs in the local files folders, off the UI thread, as the
     /// player does when it starts.
-    ScanLocalFiles(std::path::PathBuf),
+    ScanLocalFiles(Vec<std::path::PathBuf>),
+    /// Read the list the last scan of these folders kept.
+    LoadLocalFiles(Vec<std::path::PathBuf>),
+    /// Connect the player again so that it reads the local files folders
+    /// anew. Something was chosen that the running player has no file for,
+    /// so what it plays stops and does not come back.
+    ReloadLocalFiles(crate::player::EngineConfig),
     /// Start (or restart) the Web API sign-in in the browser.
     SignIn {
         request: u64,
@@ -1105,10 +1104,13 @@ pub enum Event {
     AudioCacheCleared(Result<crate::storage::AudioCleared, crate::storage::ClearAudioError>),
     /// The folder picked in the local files dialog; `None` when cancelled.
     LocalFilesFolderChosen(Option<std::path::PathBuf>),
-    /// The songs in `folder`, by the `spotify:local:` URIs they play for.
+    /// The songs in `folders`, by the `spotify:local:` URIs they play for.
     LocalFiles {
-        folder: std::path::PathBuf,
-        uris: Arc<crate::app::LocalFiles>,
+        folders: Vec<std::path::PathBuf>,
+        files: Arc<LocalFiles>,
+        /// Whether these are all of them: the last run's list and a scan
+        /// still going on are not the last word.
+        finished: bool,
     },
     ProxyRestored {
         config: ProxyConfig,
@@ -1367,6 +1369,8 @@ pub struct Backend {
     #[cfg(test)]
     playlist_row_removals: std::sync::Mutex<Vec<(String, Vec<session_reads::RemovedRow>)>>,
     #[cfg(test)]
+    local_file_commands: std::sync::Mutex<Vec<(&'static str, Vec<std::path::PathBuf>)>>,
+    #[cfg(test)]
     playlist_cache_loads: std::sync::Mutex<Vec<(String, u64)>>,
     #[cfg(test)]
     home_cache_stores:
@@ -1478,6 +1482,8 @@ impl Backend {
             #[cfg(test)]
             playlist_row_removals: std::sync::Mutex::new(Vec::new()),
             #[cfg(test)]
+            local_file_commands: std::sync::Mutex::new(Vec::new()),
+            #[cfg(test)]
             playlist_cache_loads: std::sync::Mutex::new(Vec::new()),
             #[cfg(test)]
             home_cache_stores: std::sync::Mutex::new(Vec::new()),
@@ -1499,6 +1505,16 @@ impl Backend {
     }
 
     pub fn send(&self, command: Command) {
+        #[cfg(test)]
+        {
+            let asked = match &command {
+                Command::LoadLocalFiles(folders) => Some(("load", folders.clone())),
+                Command::ScanLocalFiles(folders) => Some(("scan", folders.clone())),
+                Command::ReloadLocalFiles(config) => Some(("reload", config.local_files.clone())),
+                _ => None,
+            };
+            self.local_file_commands.lock().unwrap().extend(asked);
+        }
         #[cfg(test)]
         if let Command::EpisodeAccess(uris) = &command {
             self.episode_access_requests
@@ -1578,7 +1594,7 @@ impl Backend {
             return;
         }
         let selected = rfd::AsyncFileDialog::new()
-            .set_title("Choose the local files folder")
+            .set_title("Choose a folder with local files")
             .pick_folder();
         self.send(Command::ChooseLocalFilesFolder {
             selected: Box::pin(selected),
@@ -1697,6 +1713,12 @@ impl Backend {
                 .push((*period, *offset, *full, *generation));
         }
         self.send(Command::Api(request));
+    }
+
+    /// What was asked about local files, and the folders it named.
+    #[cfg(test)]
+    pub(crate) fn take_local_file_commands(&self) -> Vec<(&'static str, Vec<std::path::PathBuf>)> {
+        std::mem::take(&mut *self.local_file_commands.lock().unwrap())
     }
 
     #[cfg(test)]
@@ -2197,6 +2219,10 @@ struct Worker {
     /// What the engine was playing when it went down, to load again once
     /// the next one is up.
     resume: Option<PlaybackResume>,
+    /// Set to end the scan of the local files folders going on now.
+    local_scan: Arc<std::sync::atomic::AtomicBool>,
+    /// Held by the scan that runs.
+    local_scans: Arc<std::sync::Mutex<()>>,
     /// A pickup in flight: the load to repeat and how often it was tried.
     resume_verify: Option<(PlaybackResume, u8)>,
     /// The player of an engine whose session dropped, still playing what it
@@ -2345,6 +2371,8 @@ impl Worker {
             pending_authorization: None,
             reconnects: Vec::new(),
             resume: None,
+            local_scan: Arc::default(),
+            local_scans: Arc::default(),
             resume_verify: None,
             kept_player: None,
             stall_recoveries: Vec::new(),
@@ -2696,21 +2724,64 @@ impl Worker {
                         waker.wake();
                     });
                 }
-                Command::ScanLocalFiles(folder) => {
+                Command::LoadLocalFiles(folders) => {
                     let events = self.events.clone();
                     let waker = self.waker.clone();
-                    tokio::spawn(async move {
-                        let scanned = folder.clone();
-                        let Ok(uris) =
-                            tokio::task::spawn_blocking(move || local_files(&scanned)).await
-                        else {
+                    let file = self.dirs.local_files_file();
+                    tokio::task::spawn_blocking(move || {
+                        let kept = std::fs::read_to_string(file)
+                            .ok()
+                            .and_then(|text| LocalFiles::decode(&text, &folders));
+                        if let Some(files) = kept {
+                            let _ = events.send(Event::LocalFiles {
+                                folders,
+                                files: Arc::new(files),
+                                finished: false,
+                            });
+                            waker.wake();
+                        }
+                    });
+                }
+                Command::ScanLocalFiles(folders) => {
+                    // Other folders were chosen: what is still being read
+                    // for the ones before is not wanted any more.
+                    self.local_scan
+                        .store(true, std::sync::atomic::Ordering::Relaxed);
+                    let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+                    self.local_scan = Arc::clone(&stop);
+                    let events = self.events.clone();
+                    let waker = self.waker.clone();
+                    let file = self.dirs.local_files_file();
+                    let shelf = self.dirs.local_files_shelf();
+                    let (started, scans) = (Instant::now(), Arc::clone(&self.local_scans));
+                    tokio::task::spawn_blocking(move || {
+                        // One at a time: they share the shelf and the file.
+                        let _scan = scans.lock().unwrap_or_else(|held| held.into_inner());
+                        let send = |files: LocalFiles, finished| {
+                            let _ = events.send(Event::LocalFiles {
+                                folders: folders.clone(),
+                                files: Arc::new(files),
+                                finished,
+                            });
+                            waker.wake();
+                        };
+                        let files =
+                            LocalFiles::scan(&folders, &shelf, &stop, |files| send(files, false));
+                        let Some(files) = files else {
                             return;
                         };
-                        let _ = events.send(Event::LocalFiles {
-                            folder,
-                            uris: Arc::new(uris),
-                        });
-                        waker.wake();
+                        log::info!(
+                            "found {} local files in {} folders in {:.1?}",
+                            files.len(),
+                            folders.len(),
+                            started.elapsed()
+                        );
+                        if let Some(text) = files.encode(&folders)
+                            && let Err(error) = fastframe_file::write(&file, text)
+                        {
+                            log::warn!("unable to keep the list of local files: {error}");
+                        }
+                        send(files, true);
                     });
                 }
                 Command::ChoosePlaylistCover {
@@ -2789,6 +2860,12 @@ impl Worker {
                     self.engine_config = config;
                     self.replace_engine();
                 }
+                Command::ReloadLocalFiles(mut config) => {
+                    config.proxy = self.engine_config.proxy.clone();
+                    self.engine_config = config;
+                    self.replace_engine();
+                    self.resume = None;
+                }
                 Command::ClearAudioCache => self.start_audio_cache_clear(),
                 Command::AudioCacheClearFinished(result) => {
                     self.audio_cache_clearing = false;
@@ -2829,6 +2906,16 @@ impl Worker {
                     }
                 }
                 Command::Api(ApiRequest::Search { query, serial }) => self.search(query, serial),
+                // The Web API refuses `spotify:local:` URIs, so a local file
+                // goes in through the session, as it is removed.
+                Command::Api(ApiRequest::AddToPlaylist {
+                    playlist_id,
+                    playlist_name,
+                    uris,
+                    position,
+                }) if uris.iter().any(|uri| crate::local_files::is_local(uri)) => {
+                    self.add_playlist_rows(playlist_id, playlist_name, uris, position)
+                }
                 // A newer search cancels a page still loading for the old one.
                 Command::Api(request @ ApiRequest::SearchMore { .. }) => {
                     let task = self.dispatch(request);
@@ -5167,6 +5254,60 @@ impl Worker {
                 result = tokio::time::timeout(
                     RADIO_TIMEOUT,
                     session_reads::remove_playlist_rows(engine.session(), &playlist_id, &rows),
+                ) => match result {
+                    Ok(result) => result.map_err(|error| format!("{error:#}")),
+                    Err(_) => Err("Spotify took too long to answer. Check the playlist and try again.".into()),
+                },
+            };
+            let _ = events.send(answer(playlist_id, result));
+            waker.wake();
+        });
+    }
+
+    /// Adds songs, local files among them, through the session. The rest go
+    /// the same way, so that they land in the order they were chosen.
+    fn add_playlist_rows(
+        &self,
+        playlist_id: String,
+        playlist_name: String,
+        uris: Vec<String>,
+        position: Option<u32>,
+    ) {
+        let answer = move |id: String, result: Result<Option<String>, String>| {
+            Event::Api(Box::new(ApiResponse::PlaylistItemsChanged {
+                id,
+                message: format!("Added to {playlist_name}"),
+                added: true,
+                result: result.map_err(|message| ApiError::Status { status: 0, message }),
+            }))
+        };
+        let Some(engine) = self.engine.clone().filter(|_| self.signed_in) else {
+            self.emit(answer(
+                playlist_id,
+                Err(
+                    "Adding a local file to a playlist needs local playback. Try again when connected."
+                        .into(),
+                ),
+            ));
+            return;
+        };
+        let events = self.events.clone();
+        let waker = self.waker.clone();
+        let playlist_items_mutation = self.api.playlist_items_mutation_lock();
+        let mut cancelled = self.session.subscribe();
+        tokio::spawn(async move {
+            let _playlist_items_mutation = playlist_items_mutation.lock_owned().await;
+            let result = tokio::select! {
+                biased;
+                _ = cancelled.changed() => return,
+                result = tokio::time::timeout(
+                    RADIO_TIMEOUT,
+                    session_reads::add_playlist_rows(
+                        engine.session(),
+                        &playlist_id,
+                        &uris,
+                        position,
+                    ),
                 ) => match result {
                     Ok(result) => result.map_err(|error| format!("{error:#}")),
                     Err(_) => Err("Spotify took too long to answer. Check the playlist and try again.".into()),

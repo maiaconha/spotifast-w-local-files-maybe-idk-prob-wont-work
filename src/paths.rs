@@ -200,6 +200,16 @@ impl AppDirs {
         self.cache.join("audio")
     }
 
+    /// The local files found by the last scan.
+    pub fn local_files_file(&self) -> PathBuf {
+        self.cache.join("local-files.json")
+    }
+
+    /// Songs the player cannot be pointed at where they are.
+    pub fn local_files_shelf(&self) -> PathBuf {
+        self.cache.join("local-files")
+    }
+
     pub fn art_cache_dir(&self) -> PathBuf {
         self.cache.join("art")
     }

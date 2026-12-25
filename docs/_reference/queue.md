@@ -45,8 +45,8 @@ waiting for local playback to reconnect keeps the song chosen at the click.
 With Shuffle on, a collection can start at any of its songs, also while only
 its first rows have loaded.
 
-Sorted and filtered views omit unavailable songs, and local files the local
-files folder does not hold, from their playback requests. The displayed rows keep their positions, and selecting a
+Sorted and filtered views omit unavailable songs, and local files none of the
+local files folders hold, from their playback requests. The displayed rows keep their positions, and selecting a
 repeated song starts that occurrence. In a playlist's original order, a song
 that appears more than once among the loaded rows starts at the chosen copy's
 playlist position, provided the rows load from the beginning and no missing
@@ -103,8 +103,8 @@ not consume a queue row or restore an older queue saved on this computer.
    when paused. Spotify does not let Spotifast insert at the front of another
    device's queue.
 
-   A local file from a playlist queues like any other song, but only while
-   this computer is the active player and the local files folder holds it:
+   A local file queues like any other song, but only while this computer is
+   the active player and the player has read the file from its folders:
    Spotify's queue refuses local files, so this computer's player queues
    them itself. Otherwise **Add to queue** and **Play next** are disabled
    for it, and a selection queues its other songs.

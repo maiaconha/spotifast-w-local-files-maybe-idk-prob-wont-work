@@ -85,7 +85,7 @@ struct Row {
 /// Every row the palette offers before the typed text is applied.
 fn rows(app: &App) -> Vec<Row> {
     let mut rows = Vec::new();
-    for (label, page) in go_to(app.locale) {
+    for (label, page) in go_to(app) {
         rows.push(Row {
             kind: Kind::GoTo,
             label: label.clone(),
@@ -118,8 +118,9 @@ fn rows(app: &App) -> Vec<Row> {
 /// the app already has, so the Library shelves it can reach are the three with
 /// a page of their own: the playlists shelf is not a page, and the palette
 /// lists the playlists themselves below Go to instead.
-fn go_to(locale: Locale) -> Vec<(String, Page)> {
-    vec![
+fn go_to(app: &App) -> Vec<(String, Page)> {
+    let locale = app.locale;
+    let mut places = vec![
         (gettext(locale, "Home").into_owned(), Page::Home),
         (gettext(locale, "Search").into_owned(), Page::Search),
         (
@@ -131,7 +132,17 @@ fn go_to(locale: Locale) -> Vec<(String, Page)> {
         (gettext(locale, "Albums").into_owned(), Page::Albums),
         (gettext(locale, "Artists").into_owned(), Page::Artists),
         (gettext(locale, "Podcasts").into_owned(), Page::Podcasts),
-    ]
+    ];
+    if app.settings.local_files.show {
+        places.insert(
+            3,
+            (
+                gettext(locale, "Local Files").into_owned(),
+                Page::LocalFiles,
+            ),
+        );
+    }
+    places
 }
 
 /// Whether a row goes with the typed text: case-insensitively, anywhere in its

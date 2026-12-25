@@ -141,9 +141,9 @@ pub struct WinampState {
     choices_generation: u64,
     /// Pictures of the skins, for their cards in Settings.
     pub previews: crate::skin_previews::SkinPreviews,
-    /// What the demo types in the Settings filter.
+    /// What the demo types in the Settings filter, in the language shown.
     #[cfg(feature = "demo")]
-    pub demo_settings_filter: Option<String>,
+    pub demo_settings_filter: Option<&'static str>,
     /// Count down instead of up; clicking the time toggles it.
     pub time_remaining: bool,
     /// The balance while its thumb is held, for the marquee to report.

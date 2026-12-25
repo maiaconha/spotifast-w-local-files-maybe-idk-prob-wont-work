@@ -27,6 +27,8 @@ Spotifast follows each platform's conventions. On Linux:
 | Audio cache | `~/.cache/spotifast/audio/` | Always |
 | Artwork cache | `~/.cache/spotifast/art/` | Always |
 | Lyrics cache | `~/.cache/spotifast/lyrics/` | Always |
+| Local files found by the last scan | `~/.cache/spotifast/local-files.json` | Always, the folders are read again |
+| Links to, or copies of, local files beside a protected folder | `~/.cache/spotifast/local-files/` | Always, your own files stay where they are |
 | Skin previews | `~/.cache/spotifast/skin-previews/` | Always, they are drawn again |
 | Account-scoped playlist page cache | `~/.cache/spotifast/playlists/<account-id>/` | Always |
 | Account-scoped playlist list | `~/.cache/spotifast/library/` | Always |
@@ -391,7 +393,8 @@ main fields are:
 | `gapless` | `true` | Gapless playback |
 | `audio_device` | `null` | The output local playback uses, by the id of a device **Audio output** in the device picker lists: PipeWire's or PulseAudio's node name or an ALSA PCM on Linux, the WASAPI endpoint id on Windows, the CoreAudio UID on macOS. `null` is the system default. A device that is not there plays through the default. A name saved by 0.13.3 or earlier opens the output that still has it and is replaced by its id once music plays there; any other name plays through the default and is kept until another choice. The `audio_backend` older versions saved is ignored and no longer written |
 | `audio_cache_mb` | `1024` | On-disk audio cache budget |
-| `local_files_folder` | `null` | Folder, with its subfolders, that a playlist's local files play from |
+| `local_files` | on, except on macOS | Where Local Files looks: `{"show": true, "downloads": true, "music": true, "folders": [{"path": "/media/usb/Music", "on": true}]}`. `show` turns all of it on or off, `downloads` and `music` stand for the system's own folders, and each added folder is read with its subfolders while `on`. It starts off on macOS, which asks before an app reads Downloads. The single `local_files_folder` older versions saved becomes the first of `folders` |
+| `local_files_pinned` | `true` | Keep Local Files in the pin block, at the top until moved |
 | `theme` | `system` | Follow the system appearance by default; explicit `dark` and `light` choices remain available |
 | `language` | `system` | Since 0.10.0: the interface language. `system` follows the operating system's preferred languages and falls back to English; a tag such as `es`, `de-DE`, `pt-BR` or `zh-Hant` selects that language. An unknown tag follows the system |
 | `custom_theme` | `null` | Selected JSON filename from the `themes` folder |
@@ -405,7 +408,7 @@ main fields are:
 | `library_sort` | `{}` | Per-section Library order overrides, since 0.8.0: `library`, `recently_played`, `name`, `recently_added`, `local`, or `spotify`, where supported |
 | `library_by_you` | `false` | Show only playlists owned by the signed-in account, alongside Liked Songs; applies only to the Playlists shelf |
 | `sidebar_order` | `[]` | Saved local playlist arrangement, including an unpinned Liked Songs, retained when another sort is selected |
-| `pinned_contexts` | `[]` | Local Library pin order; Liked Songs uses `spotifast:liked-songs`, a local key never sent to Spotify |
+| `pinned_contexts` | `[]` | Local Library pin order; Liked Songs uses `spotifast:liked-songs` and Local Files `spotifast:local-files`, local keys never sent to Spotify |
 | `liked_songs_pinned` | `true` | Keep Liked Songs in the pin block; older settings place it first until moved |
 | `sidebar_compact` | `false` | Names only in the library sidebar, no covers |
 | `sidebar_grid` | `false` | Library entries as responsive cover cards instead of rows |
@@ -507,7 +510,9 @@ update badge for checking its layout. `update-aur`, `update-homebrew`,
 `update-appimage` open the update window of a copy that can't update itself,
 installed that way. `update-ready` opens it with a download ready to install,
 `settings-updates` filters Settings down to **Update automatically**, and
-`settings-equalizer` to the equalizer, with a preset applied. `personal-app` shows the introduction to
+`settings-equalizer` to the equalizer, with a preset applied. `local-songs`
+fills Local Files with sample songs, and `settings-local-files` also filters
+Settings down to its folders. `personal-app` shows the introduction to
 registering Spotifast for a listener on a shared grant, and `slow-banner` the
 banner suggesting it when Spotify slows the shared sign-in down. `audio-key-banner` shows the banner for a song
 whose audio key Spotify refused. `audio-outputs` opens the device picker with sample audio

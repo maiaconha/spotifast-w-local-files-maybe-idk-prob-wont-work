@@ -711,6 +711,48 @@ pub async fn remove_playlist_rows(
         .map(|revision| snapshot(&revision)))
 }
 
+/// Adds `uris` to a playlist through Spotify's playlist service, before the
+/// row at `position` or at the end. For `spotify:local:` files, which the Web
+/// API refuses to add. Returns the new snapshot when Spotify reports it.
+pub async fn add_playlist_rows(
+    session: &Session,
+    id: &str,
+    uris: &[String],
+    position: Option<u32>,
+) -> anyhow::Result<Option<String>> {
+    let list = window(session, id, 0, 0)
+        .await
+        .map_err(|failure| match failure {
+            Failure::Definitive(error) => anyhow::anyhow!("{error}"),
+            Failure::Retry(error) => error,
+        })?;
+    // Beyond the end is the end: the list may have become shorter.
+    let position = position.filter(|position| *position < total(&list));
+    let changes = addition_changes(
+        &list.revision,
+        &session.username(),
+        jiff::Timestamp::now().as_millisecond(),
+        uris,
+        position,
+    );
+    // librespot sends a change once: it is not idempotent.
+    let bytes = session
+        .spclient()
+        .post_playlist_changes(&SpotifyId::from_base62(id)?, &changes)
+        .await
+        .map_err(|error| match error.kind {
+            ErrorKind::Aborted => {
+                anyhow::anyhow!("The playlist changed meanwhile. Check it and try again.")
+            }
+            _ => anyhow::anyhow!("Spotify did not add the song: {error}"),
+        })?;
+    Ok(SelectedListContent::parse_from_bytes(&bytes)
+        .ok()
+        .map(|answer| answer.revision().to_vec())
+        .filter(|revision| !revision.is_empty())
+        .map(|revision| snapshot(&revision)))
+}
+
 /// The requested songs a playlist already holds, in the order asked. The
 /// session reads the list's URIs a thousand rows at a time with no song
 /// details, where the Web API pages fifty rows with every field.
@@ -879,7 +921,7 @@ fn removal_changes(
     timestamp_ms: i64,
     indices: &[(u32, String)],
 ) -> librespot_protocol::playlist4_external::ListChanges {
-    use librespot_protocol::playlist4_external::{ChangeInfo, Delta, ListChanges, Op, Rem, op};
+    use librespot_protocol::playlist4_external::{Op, Rem, op};
     let ops = indices
         .iter()
         .map(|(index, uri)| {
@@ -895,6 +937,50 @@ fn removal_changes(
             op
         })
         .collect();
+    list_changes(revision, user, timestamp_ms, ops)
+}
+
+/// One change that puts `uris` before the row at `position`, or at the end,
+/// each with who added it and when, as Spotify's own app writes them.
+fn addition_changes(
+    revision: &[u8],
+    user: &str,
+    timestamp_ms: i64,
+    uris: &[String],
+    position: Option<u32>,
+) -> librespot_protocol::playlist4_external::ListChanges {
+    use librespot_protocol::playlist4_external::{Add, ItemAttributes, Op, op};
+    let mut add = Add::new();
+    match position {
+        Some(position) => add.set_from_index(position as i32),
+        None => add.set_add_last(true),
+    }
+    add.items = uris
+        .iter()
+        .map(|uri| {
+            let mut attributes = ItemAttributes::new();
+            attributes.set_added_by(user.to_string());
+            attributes.set_timestamp(timestamp_ms);
+            let mut item = Item::new();
+            item.set_uri(uri.clone());
+            item.attributes = protobuf::MessageField::some(attributes);
+            item
+        })
+        .collect();
+    let mut op = Op::new();
+    op.set_kind(op::Kind::ADD);
+    op.add = protobuf::MessageField::some(add);
+    list_changes(revision, user, timestamp_ms, vec![op])
+}
+
+/// `ops` as one change to the list at `revision`.
+fn list_changes(
+    revision: &[u8],
+    user: &str,
+    timestamp_ms: i64,
+    ops: Vec<librespot_protocol::playlist4_external::Op>,
+) -> librespot_protocol::playlist4_external::ListChanges {
+    use librespot_protocol::playlist4_external::{ChangeInfo, Delta, ListChanges};
     let mut info = ChangeInfo::new();
     info.set_user(user.to_string());
     info.set_timestamp(timestamp_ms);
@@ -1965,7 +2051,7 @@ fn item(row: &SessionRow, playables: &HashMap<String, PlayableItem>) -> Playlist
 /// A local file as a track, from the only description Spotify holds of
 /// it: the artist, album, title, and length written into its URI. Rows for
 /// local files must stay in the list, or every row after them moves.
-fn local_track(id: &SpotifyUri, uri: String) -> Option<PlayableItem> {
+pub(crate) fn local_track(id: &SpotifyUri, uri: String) -> Option<PlayableItem> {
     let SpotifyUri::Local {
         artist,
         album_title,
@@ -2929,6 +3015,47 @@ mod tests {
             removals,
             vec![(4, 1, vec!["a"], false), (0, 1, vec!["a"], false)]
         );
+    }
+
+    /// A local file goes in as its own URI, with who added it and when, at
+    /// the chosen row or at the end, as one change in the order chosen.
+    #[test]
+    fn addition_changes_put_local_files_where_they_were_dropped() {
+        use librespot_protocol::playlist4_external::{ListChanges, op};
+        let uris = [
+            "spotify:local:Ana:Rio:%C3%81gua:180".to_string(),
+            "spotify:track:4uLU6hMCjMI75M1A2tKUQC".to_string(),
+        ];
+        for position in [Some(3), None] {
+            let changes = addition_changes(
+                b"revision",
+                "dummy-user",
+                1_700_000_000_000,
+                &uris,
+                position,
+            );
+            let decoded =
+                ListChanges::parse_from_bytes(&changes.write_to_bytes().unwrap()).unwrap();
+            assert_eq!(decoded.base_revision(), b"revision");
+            let [delta] = decoded.deltas.as_slice() else {
+                panic!("one change");
+            };
+            assert_eq!(delta.info.user(), "dummy-user");
+            assert_eq!(delta.info.timestamp(), 1_700_000_000_000);
+            let [op] = delta.ops.as_slice() else {
+                panic!("one operation");
+            };
+            assert_eq!(op.kind(), op::Kind::ADD);
+            assert_eq!(op.add.has_from_index(), position.is_some());
+            assert_eq!(op.add.from_index(), position.map_or(0, |row| row as i32));
+            assert_eq!(op.add.add_last(), position.is_none());
+            let added: Vec<&str> = op.add.items.iter().map(|item| item.uri()).collect();
+            assert_eq!(added, uris);
+            for item in &op.add.items {
+                assert_eq!(item.attributes.added_by(), "dummy-user");
+                assert_eq!(item.attributes.timestamp(), 1_700_000_000_000);
+            }
+        }
     }
 
     /// Another market's ranking must not replace the account's own or worldwide list.

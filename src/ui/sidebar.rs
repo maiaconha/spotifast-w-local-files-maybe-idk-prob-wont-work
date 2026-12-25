@@ -5,6 +5,7 @@ use egui::{Align, CornerRadius, Frame, Layout, Margin, Rect, Sense, Vec2, pos2, 
 use crate::api::models::pick_image;
 use crate::app::App;
 use crate::i18n::{Locale, gettext};
+use crate::local_files::LOCAL_FILES_URI;
 use crate::model::{
     Action, AlbumAddTarget, Dialog, DragAlbum, DragEntry, DragTrack, Loadable, Page,
 };
@@ -44,6 +45,10 @@ impl Entry {
         } else {
             &self.uri
         }
+    }
+
+    fn is_local_files(&self) -> bool {
+        self.uri == LOCAL_FILES_URI
     }
 }
 
@@ -360,6 +365,39 @@ fn liked_entry(app: &App) -> Entry {
     }
 }
 
+/// The Local Files row, while Settings shows local files.
+fn local_files_entry(app: &App) -> Option<Entry> {
+    if !app.settings.local_files.show {
+        return None;
+    }
+    let count = app
+        .local_files
+        .as_ref()
+        .map_or(0, |files| files.len() as u32);
+    let subtitle = if count == 0 && app.local_scan.pending() && !app.local_sources().is_empty() {
+        gettext(app.locale, "Loading…").into_owned()
+    } else {
+        app.locale.song_count(count)
+    };
+    Some(Entry {
+        image: None,
+        grid_image: None,
+        name: gettext(app.locale, "Local Files").into_owned(),
+        grid_subtitle: subtitle.clone(),
+        subtitle,
+        page: Page::LocalFiles,
+        uri: LOCAL_FILES_URI.into(),
+        round: false,
+        liked: false,
+        owned: false,
+        editable: false,
+        playlist_index: None,
+        folder: None,
+        depth: 0,
+        added_at: None,
+    })
+}
+
 pub(crate) fn selected_sort(app: &App, shelf: Filter) -> LibrarySort {
     if let Some(sort) = app.settings.library_sort.get(&shelf).copied()
         && sort.supports(shelf)
@@ -517,12 +555,14 @@ fn order_entries(app: &App, shelf: Filter, sort: LibrarySort, entries: &mut [Ent
             }));
             entries.sort_by_cached_key(|entry| {
                 (
-                    entry.liked,
+                    entry.liked || entry.is_local_files(),
                     ranks.get(entry.uri.as_str()).copied().unwrap_or(usize::MAX),
                 )
             });
         }
-        LibrarySort::Spotify => entries.sort_by_key(|entry| entry.liked),
+        LibrarySort::Spotify => {
+            entries.sort_by_key(|entry| entry.liked || entry.is_local_files());
+        }
         LibrarySort::Library => {}
     }
     let pins = app.settings.library_pins();
@@ -736,6 +776,11 @@ fn paint_expanded_art(app: &mut App, ui: &mut egui::Ui, rect: Rect) {
 /// reflecting the visible rows. Text search stays flat so matches in
 /// collapsed folders remain reachable. Liked Songs belongs to the account.
 fn playlist_rows(app: &App, sort: LibrarySort, needle: &str, entries: &mut Vec<Entry>) {
+    if let Some(local) = local_files_entry(app)
+        && (needle.is_empty() || local.name.to_lowercase().contains(needle))
+    {
+        entries.push(local);
+    }
     let liked = liked_entry(app);
     if needle.is_empty() || liked.name.to_lowercase().contains(needle) {
         entries.push(liked);
@@ -1634,6 +1679,8 @@ fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
                         );
                         if entry.liked {
                             liked_cover(ui, cover_rect, 6.0);
+                        } else if entry.is_local_files() {
+                            super::local_files::cover(ui, app, cover_rect, 6.0);
                         } else {
                             super::widgets::paint_cover(
                                 ui,
@@ -1897,6 +1944,8 @@ fn library_grid(
                             }
                             if entry.liked {
                                 liked_cover(ui, cover_rect, 6.0);
+                            } else if entry.is_local_files() {
+                                super::local_files::cover(ui, app, cover_rect, 6.0);
                             } else if entry.folder.is_some() {
                                 ui.painter().rect_filled(
                                     cover_rect,
@@ -2037,7 +2086,7 @@ fn library_grid(
 }
 
 fn entry_menu(app: &mut App, response: &egui::Response, entry: &Entry, custom_order: bool) {
-    if !entry.uri.is_empty() {
+    if !entry.uri.is_empty() && !entry.is_local_files() {
         let owned_playlist = entry
             .owned
             .then_some(entry.playlist_index)
@@ -2072,7 +2121,7 @@ fn entry_menu(app: &mut App, response: &egui::Response, entry: &Entry, custom_or
                 });
             }
         });
-    } else if entry.liked {
+    } else if entry.liked || entry.is_local_files() {
         fastframe_ui::Menu::new().show_context(response, |ui| {
             // The same width as every other menu; without it the menu
             // stretches as wide as the window.
@@ -2083,10 +2132,10 @@ fn entry_menu(app: &mut App, response: &egui::Response, entry: &Entry, custom_or
                 &app.palette,
                 Some(Icon::Play),
                 &gettext(app.locale, "Play"),
-            ) && let Some(user) = &app.user
+            ) && let Some(uri) = entry_play_uri(app, entry)
             {
                 app.actions.push(Action::PlayContext {
-                    uri: crate::link::liked_songs_uri(&user.id),
+                    uri,
                     offset_uri: None,
                     offset_index: None,
                 });
@@ -2126,6 +2175,7 @@ fn pin_menu(app: &mut App, ui: &mut fastframe_ui::MenuUi<'_>, key: &str) {
 /// moved row and saves the full playlist arrangement at the chosen gap.
 fn drop_playlist_row(app: &mut App, entries: &[Entry], pinned_rows: usize, slot: usize, key: &str) {
     if key != LIKED_SONGS_KEY
+        && key != LOCAL_FILES_URI
         && !app
             .library
             .playlists
@@ -2194,6 +2244,7 @@ fn full_playlist_order(app: &App) -> Vec<String> {
         })
         .collect();
     entries.push(liked_entry(app));
+    entries.extend(local_files_entry(app));
     order_entries(
         app,
         Filter::Playlists,

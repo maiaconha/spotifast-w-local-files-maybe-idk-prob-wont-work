@@ -6,7 +6,7 @@ msgstr ""
 "Project-Id-Version: Spotifast\n"
 "Report-Msgid-Bugs-To: https://github.com/crmne/spotifast/issues/new?"
 "template=translation.yml\n"
-"POT-Creation-Date: 2026-12-24 14:15+0100\n"
+"POT-Creation-Date: 2026-12-25 20:33+0000\n"
 "PO-Revision-Date: 2026-12-03 03:20+0700\n"
 "Last-Translator: Spotifast contributors\n"
 "Language-Team: Vietnamese\n"
@@ -17,132 +17,142 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 
 #. Translators: The play button on a Library card. {name} is the playlist, album, artist, or podcast.
-#: src/ui/sidebar.rs:180
+#: src/ui/sidebar.rs:185
 #, rust-format
 msgid "Pause {name}"
 msgstr "Tạm dừng {name}"
 
 #. Translators: The play button on a Library card. {name} is the playlist, album, artist, or podcast.
-#: src/ui/sidebar.rs:183
+#: src/ui/sidebar.rs:188
 #, rust-format
 msgid "Play {name}"
 msgstr "Phát {name}"
 
-#: src/ui/sidebar.rs:341 src/app.rs:5021 src/app.rs:35466
-#: src/ui/collection.rs:3685 src/ui/collection.rs:3980
+#: src/ui/sidebar.rs:346 src/app.rs:5046 src/app.rs:35448
+#: src/ui/collection.rs:3729 src/ui/collection.rs:4024
 msgid "Playlist"
 msgstr "Danh sách phát"
 
-#: src/ui/sidebar.rs:347 src/ui/friends.rs:304 src/ui/widgets.rs:1131
-#: src/app.rs:4995 src/app.rs:35471 src/ui/artist.rs:443 src/ui/artist.rs:470
-#: src/ui/artist.rs:598 src/ui/collection.rs:3972 src/ui/home.rs:93
-#: src/ui/keys.rs:399 src/ui/palette.rs:126 src/ui/winamp/playlist.rs:658
+#: src/ui/sidebar.rs:352 src/ui/friends.rs:304 src/ui/widgets.rs:1134
+#: src/app.rs:5020 src/app.rs:35453 src/ui/artist.rs:443 src/ui/artist.rs:470
+#: src/ui/artist.rs:598 src/ui/collection.rs:4016 src/ui/home.rs:93
+#: src/ui/keys.rs:399 src/ui/palette.rs:127 src/ui/winamp/playlist.rs:658
 msgid "Liked Songs"
 msgstr "Bài hát đã thích"
 
-#: src/ui/sidebar.rs:388
+#: src/ui/sidebar.rs:378 src/ui/player_bar.rs:889 src/ui/lyrics.rs:827
+#: src/ui/widgets.rs:3565 src/ui/widgets.rs:3636 src/ui/widgets.rs:3663
+#: src/app.rs:14548 src/app.rs:14605 src/app.rs:18933 src/ui/collection.rs:1382
+msgid "Loading…"
+msgstr "Đang tải…"
+
+#: src/ui/sidebar.rs:385 src/ui/local_files.rs:53 src/ui/palette.rs:140
+msgid "Local Files"
+msgstr "Tệp cục bộ"
+
+#: src/ui/sidebar.rs:426
 msgid "Library order"
 msgstr "Thứ tự thư viện"
 
-#: src/ui/sidebar.rs:391 src/ui/home.rs:529 src/ui/home.rs:540
+#: src/ui/sidebar.rs:429 src/ui/home.rs:529 src/ui/home.rs:540
 #: src/ui/home.rs:568
 msgid "Recently played"
 msgstr "Phát gần đây"
 
-#: src/ui/sidebar.rs:393 src/ui/dialogs.rs:390 src/ui/dialogs.rs:547
+#: src/ui/sidebar.rs:431 src/ui/dialogs.rs:390 src/ui/dialogs.rs:547
 msgid "Name"
 msgstr "Tên"
 
-#: src/ui/sidebar.rs:396
+#: src/ui/sidebar.rs:434
 msgid "Recently added"
 msgstr "Thêm gần đây"
 
-#: src/ui/sidebar.rs:398
+#: src/ui/sidebar.rs:436
 msgid "Local custom order"
 msgstr "Thứ tự tùy chỉnh cục bộ"
 
-#: src/ui/sidebar.rs:401
+#: src/ui/sidebar.rs:439
 msgid "Spotify custom order"
 msgstr "Thứ tự tùy chỉnh Spotify"
 
-#: src/ui/sidebar.rs:825
+#: src/ui/sidebar.rs:870
 msgid "Folder"
 msgstr "Thư mục"
 
 #. Translators: {owner} is the name of the playlist's owner.
-#: src/ui/sidebar.rs:1005 src/ui/search.rs:237
+#: src/ui/sidebar.rs:1050 src/ui/search.rs:237
 #, rust-format
 msgid "Playlist • {owner}"
 msgstr "Danh sách phát • {owner}"
 
-#: src/ui/sidebar.rs:1063 src/i18n.rs:283 src/i18n.rs:286 src/ui/keys.rs:395
-#: src/ui/palette.rs:123 src/ui/topbar.rs:321
+#: src/ui/sidebar.rs:1108 src/i18n.rs:283 src/i18n.rs:286 src/ui/keys.rs:395
+#: src/ui/palette.rs:124 src/ui/topbar.rs:322
 msgid "Home"
 msgstr "Trang chủ"
 
-#: src/ui/sidebar.rs:1074 src/app.rs:11347 src/app.rs:11381 src/ui/keys.rs:374
-#: src/ui/palette.rs:124
+#: src/ui/sidebar.rs:1119 src/app.rs:11374 src/app.rs:11408 src/ui/keys.rs:374
+#: src/ui/palette.rs:125
 msgid "Search"
 msgstr "Tìm kiếm"
 
-#: src/ui/sidebar.rs:1113
+#: src/ui/sidebar.rs:1158
 msgid "Hide sidebar (Ctrl+B)"
 msgstr "Ẩn thanh bên (Ctrl+B)"
 
-#: src/ui/sidebar.rs:1114
+#: src/ui/sidebar.rs:1159
 msgid "Hide sidebar (Cmd+B)"
 msgstr "Ẩn thanh bên (Cmd+B)"
 
-#: src/ui/sidebar.rs:1123
+#: src/ui/sidebar.rs:1168
 msgid "Show as list"
 msgstr "Hiển thị dạng danh sách"
 
-#: src/ui/sidebar.rs:1125
+#: src/ui/sidebar.rs:1170
 msgid "Show as grid"
 msgstr "Hiển thị dạng lưới"
 
-#: src/ui/sidebar.rs:1138
+#: src/ui/sidebar.rs:1183
 msgid "Create a playlist"
 msgstr "Tạo danh sách phát"
 
-#: src/ui/sidebar.rs:1154
+#: src/ui/sidebar.rs:1199
 msgid "Search Your Library"
 msgstr "Tìm trong Thư viện"
 
-#: src/ui/sidebar.rs:1170
+#: src/ui/sidebar.rs:1215
 msgid "Library"
 msgstr "Thư viện"
 
-#: src/ui/sidebar.rs:1190 src/app.rs:11312 src/model.rs:922
+#: src/ui/sidebar.rs:1235 src/app.rs:11339 src/model.rs:926
 #: src/ui/search.rs:683
 msgid "Playlists"
 msgstr "Danh sách phát"
 
-#: src/ui/sidebar.rs:1191 src/model.rs:921 src/model.rs:1092
-#: src/ui/library.rs:17 src/ui/palette.rs:131 src/ui/search.rs:610
+#: src/ui/sidebar.rs:1236 src/model.rs:925 src/model.rs:1096
+#: src/ui/library.rs:17 src/ui/palette.rs:132 src/ui/search.rs:610
 msgid "Albums"
 msgstr "Album"
 
-#: src/ui/sidebar.rs:1192 src/model.rs:920 src/ui/library.rs:22
-#: src/ui/palette.rs:132 src/ui/search.rs:535
+#: src/ui/sidebar.rs:1237 src/model.rs:924 src/ui/library.rs:22
+#: src/ui/palette.rs:133 src/ui/search.rs:535
 msgid "Artists"
 msgstr "Nghệ sĩ"
 
-#: src/ui/sidebar.rs:1193 src/model.rs:923 src/ui/library.rs:27
-#: src/ui/palette.rs:133 src/ui/search.rs:734
+#: src/ui/sidebar.rs:1238 src/model.rs:927 src/ui/library.rs:27
+#: src/ui/palette.rs:134 src/ui/search.rs:734
 msgid "Podcasts"
 msgstr "Podcast"
 
 #. Translators: Library filter for playlists created by the signed-in user.
-#: src/ui/sidebar.rs:1206
+#: src/ui/sidebar.rs:1251
 msgid "By You"
 msgstr "Của bạn"
 
-#: src/ui/sidebar.rs:1229
+#: src/ui/sidebar.rs:1274
 msgid "Search in Your Library"
 msgstr "Tìm kiếm trong Thư viện"
 
-#: src/ui/sidebar.rs:1333 src/ui/widgets.rs:1564 src/app.rs:5056
+#: src/ui/sidebar.rs:1378 src/ui/widgets.rs:1573 src/app.rs:5081
 #: src/ui/artist.rs:293 src/ui/artist.rs:781 src/ui/home.rs:817
 #: src/ui/library.rs:113 src/ui/search.rs:168 src/ui/search.rs:499
 #: src/ui/winamp/playlist.rs:751
@@ -150,34 +160,34 @@ msgid "Artist"
 msgstr "Nghệ sĩ"
 
 #. Translators: {publisher} is the podcast's publisher.
-#: src/ui/sidebar.rs:1368 src/ui/search.rs:262
+#: src/ui/sidebar.rs:1413 src/ui/search.rs:262
 #, rust-format
 msgid "Podcast • {publisher}"
 msgstr "Podcast • {publisher}"
 
-#: src/ui/sidebar.rs:1426 src/app.rs:12789
+#: src/ui/sidebar.rs:1471 src/app.rs:12816
 msgid "Nothing here yet."
 msgstr "Chưa có gì ở đây."
 
-#: src/ui/sidebar.rs:1428
+#: src/ui/sidebar.rs:1473
 msgid "No matches."
 msgstr "Không có kết quả khớp."
 
-#: src/ui/sidebar.rs:2066
+#: src/ui/sidebar.rs:2115
 msgid "Sort by recently played"
 msgstr "Sắp xếp theo phát gần đây"
 
-#: src/ui/sidebar.rs:2085 src/ui/player_bar.rs:877 src/ui/widgets.rs:1652
+#: src/ui/sidebar.rs:2134 src/ui/player_bar.rs:911 src/ui/widgets.rs:1663
 #: src/ui/artist.rs:863 src/ui/collection.rs:384 src/ui/new_releases.rs:117
 #: src/ui/prerelease.rs:373 src/ui/search.rs:417 src/ui/show.rs:396
 msgid "Play"
 msgstr "Phát"
 
-#: src/ui/sidebar.rs:2103
+#: src/ui/sidebar.rs:2152
 msgid "Unpin"
 msgstr "Bỏ ghim"
 
-#: src/ui/sidebar.rs:2105
+#: src/ui/sidebar.rs:2154
 msgid "Pin to top"
 msgstr "Ghim lên đầu"
 
@@ -191,7 +201,7 @@ msgstr[0] "Danh sách phát • {count} bài hát"
 #. Translators: Keep {count} exactly as written. It becomes a number of songs.
 #. Translators: Keep {count} exactly as written. It becomes the number of selected songs.
 #. Translators: {count} is a number of songs.
-#: src/i18n.rs:213 src/ui/widgets.rs:807 src/ui/collection.rs:4088
+#: src/i18n.rs:213 src/ui/widgets.rs:808 src/ui/collection.rs:4132
 #, rust-format
 msgid "{count} song"
 msgid_plural "{count} songs"
@@ -221,151 +231,149 @@ msgstr "{name}, thư mục, đã thu gọn"
 msgid "{name}, folder, expanded"
 msgstr "{name}, thư mục, đã mở rộng"
 
-#: src/ui/player_bar.rs:122
+#: src/ui/player_bar.rs:119
 msgid "Click to change the visualizer"
 msgstr "Nhấp để đổi trình trực quan"
 
-#: src/ui/player_bar.rs:445 src/ui/lyrics.rs:456 src/ui/lyrics.rs:1296
+#: src/ui/player_bar.rs:442 src/ui/lyrics.rs:456 src/ui/lyrics.rs:1296
 msgid "Nothing playing"
 msgstr "Không có gì đang phát"
 
-#: src/ui/player_bar.rs:451 src/app.rs:13532
+#: src/ui/player_bar.rs:448 src/app.rs:13581
 msgid "Pick a song, album, or playlist"
 msgstr "Chọn một bài hát, album hoặc danh sách phát"
 
-#: src/ui/player_bar.rs:630 src/ui/widgets.rs:885
+#: src/ui/player_bar.rs:664 src/ui/widgets.rs:888
 msgid "Add to playlist"
 msgstr "Thêm vào danh sách phát"
 
-#: src/ui/player_bar.rs:637 src/ui/widgets.rs:850 src/ui/widgets.rs:1376
+#: src/ui/player_bar.rs:671 src/ui/widgets.rs:853 src/ui/widgets.rs:1379
 msgid "Save to Liked Songs"
 msgstr "Lưu vào Bài hát đã thích"
 
-#: src/ui/player_bar.rs:707 src/ui/dialogs.rs:42
+#: src/ui/player_bar.rs:741 src/ui/dialogs.rs:42
 msgid "Done"
 msgstr "Xong"
 
-#: src/ui/player_bar.rs:816 src/ui/player_bar.rs:823 src/ui/collection.rs:438
+#: src/ui/player_bar.rs:850 src/ui/player_bar.rs:857 src/ui/collection.rs:438
 #: src/ui/new_releases.rs:146
 msgid "Shuffle"
 msgstr "Phát ngẫu nhiên"
 
-#: src/ui/player_bar.rs:840
+#: src/ui/player_bar.rs:874
 msgid "Previous"
 msgstr "Bài trước"
 
-#: src/ui/player_bar.rs:855 src/ui/lyrics.rs:827 src/ui/widgets.rs:3547
-#: src/ui/widgets.rs:3618 src/ui/widgets.rs:3645 src/app.rs:14499
-#: src/app.rs:14556 src/app.rs:18905 src/ui/collection.rs:1344
-msgid "Loading…"
-msgstr "Đang tải…"
-
-#: src/ui/player_bar.rs:875 src/ui/friends.rs:208 src/ui/collection.rs:382
+#: src/ui/player_bar.rs:909 src/ui/friends.rs:208 src/ui/collection.rs:382
 msgid "Pause"
 msgstr "Tạm dừng"
 
-#: src/ui/player_bar.rs:896
+#: src/ui/player_bar.rs:930
 msgid "Next"
 msgstr "Bài tiếp theo"
 
-#: src/ui/player_bar.rs:904
+#: src/ui/player_bar.rs:938
 msgid "Repeat"
 msgstr "Lặp lại"
 
-#: src/ui/player_bar.rs:908
+#: src/ui/player_bar.rs:942
 msgid "Repeat one"
 msgstr "Lặp lại một bài"
 
-#: src/ui/player_bar.rs:913
+#: src/ui/player_bar.rs:947
 msgid "Repeat off"
 msgstr "Tắt lặp lại"
 
-#: src/ui/player_bar.rs:975
+#: src/ui/player_bar.rs:1009
 msgid "Playback position (%)"
 msgstr "Vị trí phát (%)"
 
-#: src/ui/player_bar.rs:1036 src/ui/lyrics.rs:1234
+#: src/ui/player_bar.rs:1070 src/ui/lyrics.rs:1234
 msgid "Leave full screen (Esc)"
 msgstr "Thoát toàn màn hình (Esc)"
 
-#: src/ui/player_bar.rs:1038 src/ui/lyrics.rs:415 src/ui/keys.rs:325
+#: src/ui/player_bar.rs:1072 src/ui/lyrics.rs:415 src/ui/keys.rs:325
 msgid "Full screen lyrics"
 msgstr "Lời bài hát toàn màn hình"
 
-#: src/ui/player_bar.rs:1049
+#: src/ui/player_bar.rs:1086
+msgid "Mini player (Ctrl+M)"
+msgstr "Trình phát thu gọn (Ctrl+M)"
+
+#: src/ui/player_bar.rs:1087
+msgid "Mini player (Cmd+Shift+M)"
+msgstr "Trình phát thu gọn (Cmd+Shift+M)"
+
+#: src/ui/player_bar.rs:1099
 msgid "Volume (%)"
 msgstr "Âm lượng (%)"
 
-#: src/ui/player_bar.rs:1079
+#: src/ui/player_bar.rs:1129
 msgid "Unmute"
 msgstr "Bật tiếng"
 
-#: src/ui/player_bar.rs:1081
+#: src/ui/player_bar.rs:1131
 msgid "Mute"
 msgstr "Tắt tiếng"
 
-#: src/ui/player_bar.rs:1097
+#: src/ui/player_bar.rs:1147
 msgid "This device's volume can't be changed from Spotifast"
 msgstr "Không thể chỉnh âm lượng thiết bị này từ Spotifast"
 
-#: src/ui/player_bar.rs:1117 src/ui/devices.rs:400
+#: src/ui/player_bar.rs:1167 src/ui/devices.rs:400
 msgid "Connect to a device"
 msgstr "Kết nối với thiết bị"
 
-#: src/ui/player_bar.rs:1139 src/ui/queue.rs:23 src/ui/queue.rs:79
-#: src/ui/queue.rs:226 src/ui/palette.rs:130
+#: src/ui/player_bar.rs:1189 src/ui/queue.rs:23 src/ui/queue.rs:79
+#: src/ui/queue.rs:226 src/ui/palette.rs:131
 msgid "Queue"
 msgstr "Hàng đợi"
 
-#: src/ui/player_bar.rs:1165 src/ui/lyrics.rs:392 src/ui/lyrics.rs:1223
+#: src/ui/player_bar.rs:1215 src/ui/lyrics.rs:392 src/ui/lyrics.rs:1223
 msgid "Lyrics"
 msgstr "Lời bài hát"
 
-#: src/ui/player_bar.rs:1185 src/ui/friends.rs:53
-msgid "Listening activity"
-msgstr "Hoạt động nghe"
-
-#: src/ui/player_bar.rs:1238
+#: src/ui/player_bar.rs:1230
 msgid "Format"
 msgstr "Định dạng"
 
-#: src/ui/player_bar.rs:1240
+#: src/ui/player_bar.rs:1232
 msgid "lossless"
 msgstr "lossless"
 
-#: src/ui/player_bar.rs:1246
+#: src/ui/player_bar.rs:1238
 msgid "Bit depth"
 msgstr "Độ sâu bit"
 
-#: src/ui/player_bar.rs:1250
+#: src/ui/player_bar.rs:1242
 msgid "Sample rate"
 msgstr "Tần số lấy mẫu"
 
-#: src/ui/player_bar.rs:1256
+#: src/ui/player_bar.rs:1248
 msgid "Bitrate"
 msgstr "Tốc độ bit"
 
-#: src/ui/player_bar.rs:1263
+#: src/ui/player_bar.rs:1255
 msgid "Quality tier"
 msgstr "Mức chất lượng"
 
-#: src/ui/player_bar.rs:1270
+#: src/ui/player_bar.rs:1262
 msgid "Decoded as"
 msgstr "Giải mã thành"
 
-#: src/ui/player_bar.rs:1275
+#: src/ui/player_bar.rs:1267
 msgid "Output"
 msgstr "Đầu ra"
 
-#: src/ui/player_bar.rs:1278 src/ui/settings.rs:1475
+#: src/ui/player_bar.rs:1270 src/ui/settings.rs:1530
 msgid "Off"
 msgstr "Tắt"
 
-#: src/ui/player_bar.rs:1280
+#: src/ui/player_bar.rs:1272
 msgid "On"
 msgstr "Bật"
 
-#: src/ui/player_bar.rs:1285
+#: src/ui/player_bar.rs:1277
 msgid "Normalization"
 msgstr "Chuẩn hóa âm lượng"
 
@@ -374,7 +382,7 @@ msgid "Recent"
 msgstr "Gần đây"
 
 #: src/ui/queue.rs:92 src/ui/queue.rs:239 src/ui/lyrics.rs:403
-#: src/ui/friends.rs:65 src/ui/mod.rs:735 src/window.rs:35
+#: src/ui/friends.rs:65 src/ui/mod.rs:743 src/window.rs:35
 msgid "Close"
 msgstr "Đóng"
 
@@ -412,8 +420,8 @@ msgstr "Phát tiếp theo"
 msgid "Next up"
 msgstr "Tiếp theo"
 
-#: src/ui/queue.rs:644 src/ui/queue.rs:677 src/ui/widgets.rs:3679
-#: src/ui/collection.rs:2594 src/ui/prerelease.rs:291
+#: src/ui/queue.rs:644 src/ui/queue.rs:677 src/ui/widgets.rs:3697
+#: src/ui/collection.rs:2634 src/ui/prerelease.rs:291
 msgid "Retry"
 msgstr "Thử lại"
 
@@ -439,21 +447,21 @@ msgid "Play a song to see its lyrics."
 msgstr "Phát một bài hát để xem lời."
 
 #: src/ui/lyrics.rs:468 src/ui/lyrics.rs:485 src/ui/artist.rs:350
-#: src/ui/artist.rs:378 src/ui/artist.rs:522 src/ui/collection.rs:798
-#: src/ui/collection.rs:3177 src/ui/collection.rs:3315
-#: src/ui/collection.rs:3341 src/ui/collection.rs:3505
-#: src/ui/collection.rs:3623 src/ui/collection.rs:3649
-#: src/ui/collection.rs:3952 src/ui/home.rs:25 src/ui/library.rs:275
+#: src/ui/artist.rs:378 src/ui/artist.rs:522 src/ui/collection.rs:809
+#: src/ui/collection.rs:3221 src/ui/collection.rs:3359
+#: src/ui/collection.rs:3385 src/ui/collection.rs:3549
+#: src/ui/collection.rs:3667 src/ui/collection.rs:3693
+#: src/ui/collection.rs:3996 src/ui/home.rs:25 src/ui/library.rs:275
 #: src/ui/search.rs:100 src/ui/show.rs:66 src/ui/show.rs:112 src/ui/show.rs:142
 msgid "You're offline"
 msgstr "Bạn đang ngoại tuyến"
 
 #: src/ui/lyrics.rs:471 src/ui/lyrics.rs:488 src/ui/artist.rs:353
-#: src/ui/artist.rs:381 src/ui/artist.rs:525 src/ui/collection.rs:801
-#: src/ui/collection.rs:3180 src/ui/collection.rs:3318
-#: src/ui/collection.rs:3344 src/ui/collection.rs:3508
-#: src/ui/collection.rs:3626 src/ui/collection.rs:3652
-#: src/ui/collection.rs:3955 src/ui/home.rs:34 src/ui/library.rs:278
+#: src/ui/artist.rs:381 src/ui/artist.rs:525 src/ui/collection.rs:812
+#: src/ui/collection.rs:3224 src/ui/collection.rs:3362
+#: src/ui/collection.rs:3388 src/ui/collection.rs:3552
+#: src/ui/collection.rs:3670 src/ui/collection.rs:3696
+#: src/ui/collection.rs:3999 src/ui/home.rs:34 src/ui/library.rs:278
 #: src/ui/show.rs:69 src/ui/show.rs:115 src/ui/show.rs:145
 msgid "Spotifast will reconnect automatically when your connection returns."
 msgstr "Spotifast sẽ tự động kết nối lại khi có mạng."
@@ -465,7 +473,7 @@ msgid "Couldn't fetch the lyrics: {error}"
 msgstr "Không thể tải lời bài hát: {error}"
 
 #: src/ui/lyrics.rs:502 src/ui/lyrics.rs:847 src/ui/lyrics.rs:1316
-#: src/ui/settings.rs:436 src/ui/settings.rs:737 src/ui/soloist.rs:481
+#: src/ui/settings.rs:535 src/ui/settings.rs:837 src/ui/soloist.rs:481
 #: src/ui/soloist.rs:712 src/ui/soloist.rs:722 src/ui/soloist.rs:766
 #: src/ui/soloist.rs:774 src/ui/soloist.rs:1050
 msgid "Try again"
@@ -486,6 +494,10 @@ msgstr "Nhạc không lời"
 #: src/ui/lyrics.rs:524 src/ui/lyrics.rs:810 src/ui/lyrics.rs:1338
 msgid "No timed lyrics for this track."
 msgstr "Không có lời đồng bộ theo nhạc cho bài hát này."
+
+#: src/ui/friends.rs:53 src/ui/topbar.rs:699
+msgid "Listening activity"
+msgstr "Hoạt động nghe"
 
 #: src/ui/friends.rs:99
 msgid "Connect Spotify to see listening activity."
@@ -508,227 +520,227 @@ msgstr "Phát {song}"
 msgid "Listening now"
 msgstr "Đang nghe"
 
-#: src/ui/widgets.rs:821 src/ui/widgets.rs:1330
+#: src/ui/widgets.rs:822 src/ui/widgets.rs:1333
 msgid "Play next"
 msgstr "Phát tiếp theo"
 
-#: src/ui/widgets.rs:832 src/ui/widgets.rs:1341 src/ui/widgets.rs:1674
+#: src/ui/widgets.rs:833 src/ui/widgets.rs:1344 src/ui/widgets.rs:1685
 msgid "Add to queue"
 msgstr "Thêm vào hàng đợi"
 
-#: src/ui/widgets.rs:847 src/ui/widgets.rs:1373
+#: src/ui/widgets.rs:850 src/ui/widgets.rs:1376
 msgid "Remove from Liked Songs"
 msgstr "Xóa khỏi Bài hát đã thích"
 
-#: src/ui/widgets.rs:866 src/ui/widgets.rs:1437 src/ui/keys.rs:349
+#: src/ui/widgets.rs:869 src/ui/widgets.rs:1440 src/ui/keys.rs:349
 msgid "Remove from this playlist"
 msgstr "Xóa khỏi danh sách phát này"
 
-#: src/ui/widgets.rs:1087
+#: src/ui/widgets.rs:1090
 msgid "Filter playlists"
 msgstr "Lọc danh sách phát"
 
-#: src/ui/widgets.rs:1098 src/ui/dialogs.rs:383
+#: src/ui/widgets.rs:1101 src/ui/dialogs.rs:383
 msgid "New playlist"
 msgstr "Danh sách phát mới"
 
-#: src/ui/widgets.rs:1148
+#: src/ui/widgets.rs:1151
 msgid "No editable playlists"
 msgstr "Không có danh sách phát có thể chỉnh sửa"
 
-#: src/ui/widgets.rs:1150
+#: src/ui/widgets.rs:1153
 msgid "No matching playlists"
 msgstr "Không có danh sách phát khớp"
 
-#: src/ui/widgets.rs:1357
+#: src/ui/widgets.rs:1360
 msgid "Remove from queue"
 msgstr "Xóa khỏi hàng đợi"
 
-#: src/ui/widgets.rs:1386
+#: src/ui/widgets.rs:1389
 msgid "Save episode"
 msgstr "Lưu tập"
 
-#: src/ui/widgets.rs:1411
+#: src/ui/widgets.rs:1414
 msgid "Move up"
 msgstr "Di chuyển lên"
 
-#: src/ui/widgets.rs:1424
+#: src/ui/widgets.rs:1427
 msgid "Move down"
 msgstr "Di chuyển xuống"
 
-#: src/ui/widgets.rs:1458
+#: src/ui/widgets.rs:1461
 msgid "Show in this playlist"
 msgstr "Hiện trong danh sách phát này"
 
-#: src/ui/widgets.rs:1460
+#: src/ui/widgets.rs:1463
 msgid "Hide in this playlist"
 msgstr "Ẩn trong danh sách phát này"
 
-#: src/ui/widgets.rs:1477
+#: src/ui/widgets.rs:1484
 msgid "Go to song radio"
 msgstr "Chuyển đến Radio bài hát"
 
-#: src/ui/widgets.rs:1494 src/ui/widgets.rs:1501
+#: src/ui/widgets.rs:1501 src/ui/widgets.rs:1508
 msgid "Go to artist"
 msgstr "Chuyển đến nghệ sĩ"
 
-#: src/ui/widgets.rs:1519
+#: src/ui/widgets.rs:1526
 msgid "Go to album"
 msgstr "Chuyển đến album"
 
-#: src/ui/widgets.rs:1532
+#: src/ui/widgets.rs:1539
 msgid "Go to podcast"
 msgstr "Chuyển đến podcast"
 
-#: src/ui/widgets.rs:1544 src/ui/widgets.rs:1737 src/ui/prerelease.rs:275
+#: src/ui/widgets.rs:1552 src/ui/widgets.rs:1748 src/ui/prerelease.rs:275
 msgid "Copy link"
 msgstr "Sao chép liên kết"
 
-#: src/ui/widgets.rs:1557
+#: src/ui/widgets.rs:1566
 msgid "Copy details"
 msgstr "Sao chép thông tin"
 
-#: src/ui/widgets.rs:1561
+#: src/ui/widgets.rs:1570
 msgid "Song title"
 msgstr "Tên bài hát"
 
-#: src/ui/widgets.rs:1573
+#: src/ui/widgets.rs:1582
 msgid "Artist and song title"
 msgstr "Nghệ sĩ và tên bài hát"
 
-#: src/ui/widgets.rs:1587 src/ui/widgets.rs:1745 src/ui/prerelease.rs:279
+#: src/ui/widgets.rs:1597 src/ui/widgets.rs:1756 src/ui/prerelease.rs:279
 msgid "Open in Spotify"
 msgstr "Mở trong Spotify"
 
-#: src/ui/widgets.rs:1604 src/ui/widgets.rs:1626
+#: src/ui/widgets.rs:1615 src/ui/widgets.rs:1637
 msgid "End of track"
 msgstr "Hết bài hát"
 
-#: src/ui/widgets.rs:1608
+#: src/ui/widgets.rs:1619
 msgid "Sleep timer"
 msgstr "Hẹn giờ ngủ"
 
 #. Translators: A length of time, abbreviated. Keep {minutes}.
-#: src/ui/widgets.rs:1614 src/util.rs:52
+#: src/ui/widgets.rs:1625 src/util.rs:52
 #, rust-format
 msgid "{minutes} min"
 msgstr "{minutes} phút"
 
-#: src/ui/widgets.rs:1632
+#: src/ui/widgets.rs:1643
 msgid "Cancel timer"
 msgstr "Hủy hẹn giờ"
 
-#: src/ui/widgets.rs:1664
+#: src/ui/widgets.rs:1675
 msgid "Shuffle play"
 msgstr "Phát ngẫu nhiên"
 
-#: src/ui/widgets.rs:1684
+#: src/ui/widgets.rs:1695
 msgctxt "artist"
 msgid "Unfollow"
 msgstr "Bỏ theo dõi"
 
-#: src/ui/widgets.rs:1685 src/ui/artist.rs:879
+#: src/ui/widgets.rs:1696 src/ui/artist.rs:879
 msgctxt "artist"
 msgid "Follow"
 msgstr "Theo dõi"
 
-#: src/ui/widgets.rs:1686 src/ui/collection.rs:3767 src/ui/collection.rs:3790
+#: src/ui/widgets.rs:1697 src/ui/collection.rs:3811 src/ui/collection.rs:3834
 #: src/ui/show.rs:243
 msgid "Remove from Your Library"
 msgstr "Xóa khỏi Thư viện"
 
-#: src/ui/widgets.rs:1687 src/ui/collection.rs:3766
+#: src/ui/widgets.rs:1698 src/ui/collection.rs:3810
 msgid "Add to Your Library"
 msgstr "Thêm vào Thư viện"
 
-#: src/ui/widgets.rs:1697 src/ui/dialogs.rs:482
+#: src/ui/widgets.rs:1708 src/ui/dialogs.rs:482
 msgid "Edit details"
 msgstr "Chỉnh sửa thông tin"
 
-#: src/ui/widgets.rs:1711 src/ui/dialogs.rs:106
+#: src/ui/widgets.rs:1722 src/ui/dialogs.rs:106
 msgid "Delete"
 msgstr "Xóa"
 
-#: src/ui/widgets.rs:1722
+#: src/ui/widgets.rs:1733
 msgid "Go to playlist radio"
 msgstr "Chuyển đến Radio danh sách phát"
 
-#: src/ui/widgets.rs:1723
+#: src/ui/widgets.rs:1734
 msgid "Go to album radio"
 msgstr "Chuyển đến Radio album"
 
-#: src/ui/widgets.rs:1724
+#: src/ui/widgets.rs:1735
 msgid "Go to artist radio"
 msgstr "Chuyển đến Radio nghệ sĩ"
 
 #. Translators: {title} is a song or episode name, {subtitle} its artists or podcast.
-#: src/ui/widgets.rs:2253
+#: src/ui/widgets.rs:2264
 #, rust-format
 msgid "Play {title}, {subtitle}"
 msgstr "Phát {title}, {subtitle}"
 
 #. Translators: The label beside the pointer while songs are dragged. {name} is the first song's name and {count} how many more songs are dragged with it.
-#: src/ui/widgets.rs:3072
+#: src/ui/widgets.rs:3090
 #, rust-format
 msgid "{name} + {count} more"
 msgid_plural "{name} + {count} more"
 msgstr[0] "{name} + {count} bài khác"
 
-#: src/ui/widgets.rs:3470
+#: src/ui/widgets.rs:3488
 msgid "Scroll left"
 msgstr "Cuộn sang trái"
 
-#: src/ui/widgets.rs:3477
+#: src/ui/widgets.rs:3495
 msgid "Scroll right"
 msgstr "Cuộn sang phải"
 
-#: src/ui/widgets.rs:3656 src/app.rs:19292 src/app.rs:19306
+#: src/ui/widgets.rs:3674 src/app.rs:19262 src/app.rs:19276
 msgid "Network connection error. Check your connection."
 msgstr "Lỗi kết nối mạng. Hãy kiểm tra kết nối của bạn."
 
-#: src/ui/widgets.rs:3966
+#: src/ui/widgets.rs:3984
 msgid "Cut"
 msgstr "Cắt"
 
-#: src/ui/widgets.rs:3971 src/ui/widgets.rs:4414
+#: src/ui/widgets.rs:3989 src/ui/widgets.rs:4432
 msgid "Copy"
 msgstr "Sao chép"
 
-#: src/ui/widgets.rs:3976
+#: src/ui/widgets.rs:3994
 msgid "Paste"
 msgstr "Dán"
 
-#: src/ui/widgets.rs:3993
+#: src/ui/widgets.rs:4011
 msgid "Select all"
 msgstr "Chọn tất cả"
 
-#: src/ui/widgets.rs:4100
+#: src/ui/widgets.rs:4118
 msgid "Clear"
 msgstr "Xóa"
 
 #. Translators: {name} is replaced by the author's name, shown as a link.
-#: src/ui/widgets.rs:4129
+#: src/ui/widgets.rs:4147
 #, rust-format
 msgid "Built with love by {name}"
 msgstr "Được tạo với tâm huyết bởi {name}"
 
-#: src/ui/widgets.rs:4265
+#: src/ui/widgets.rs:4283
 msgid "Host"
 msgstr "Máy chủ"
 
-#: src/ui/widgets.rs:4282
+#: src/ui/widgets.rs:4300
 msgid "Port"
 msgstr "Cổng"
 
-#: src/ui/widgets.rs:4300
+#: src/ui/widgets.rs:4318
 msgid "Username"
 msgstr "Tên người dùng"
 
-#: src/ui/widgets.rs:4311
+#: src/ui/widgets.rs:4329
 msgid "Password"
 msgstr "Mật khẩu"
 
-#: src/ui/widgets.rs:4329
+#: src/ui/widgets.rs:4347
 msgid ""
 "Proxy login applies to Web requests. Local playback uses this proxy only "
 "without a login."
@@ -736,7 +748,7 @@ msgstr ""
 "Đăng nhập Proxy áp dụng cho yêu cầu Web. Phát nhạc cục bộ chỉ dùng Proxy này "
 "khi không cần đăng nhập."
 
-#: src/ui/widgets.rs:4333
+#: src/ui/widgets.rs:4351
 msgid ""
 "Spotify hostnames are resolved by the proxy. Local playback connects "
 "directly."
@@ -745,70 +757,70 @@ msgstr ""
 "tiếp."
 
 #. Translators: shown on the Copy button for a moment after it copied.
-#: src/ui/widgets.rs:4416 src/app.rs:16613
+#: src/ui/widgets.rs:4434 src/app.rs:16647
 msgid "Copied"
 msgstr "Đã sao chép"
 
-#: src/app.rs:1596
+#: src/app.rs:1604
 msgid "Restoring proxy settings"
 msgstr "Đang khôi phục cài đặt Proxy"
 
-#: src/app.rs:2251
+#: src/app.rs:2262
 msgid "Couldn't change how Spotifast starts with your computer."
 msgstr "Không thể thay đổi cách Spotifast khởi động cùng máy tính."
 
-#: src/app.rs:2590 src/ui/soloist.rs:894
+#: src/app.rs:2601 src/ui/soloist.rs:894
 msgid "Starting Soloist…"
 msgstr "Đang khởi động Soloist…"
 
-#: src/app.rs:2591
+#: src/app.rs:2602
 msgid "Downloading Soloist from Spotify…"
 msgstr "Đang tải Soloist từ Spotify…"
 
-#: src/app.rs:2592 src/ui/soloist.rs:660 src/ui/soloist.rs:893
+#: src/app.rs:2603 src/ui/soloist.rs:660 src/ui/soloist.rs:893
 msgid "Verifying Soloist…"
 msgstr "Đang xác minh Soloist…"
 
-#: src/app.rs:2594 src/ui/settings.rs:433 src/ui/settings.rs:723
+#: src/app.rs:2605 src/ui/settings.rs:532 src/ui/settings.rs:823
 #: src/ui/login.rs:273
 msgid "Connecting to Spotify…"
 msgstr "Đang kết nối với Spotify…"
 
 #. Translators: {size} includes its unit, such as 12.5 MB.
-#: src/app.rs:3619
+#: src/app.rs:3639
 #, rust-format
 msgid "Cleared {size} of audio"
 msgstr "Đã xóa {size} dữ liệu âm thanh"
 
 #. Translators: Files in the audio cache that Spotifast did not put there, such as .DS_Store. They were not deleted.
-#: src/app.rs:3629
+#: src/app.rs:3649
 #, rust-format
 msgid "{count} unrecognized file was left in place."
 msgid_plural "{count} unrecognized files were left in place."
 msgstr[0] "Đã giữ nguyên {count} tệp không nhận dạng được."
 
-#: src/app.rs:3642
+#: src/app.rs:3662
 msgid "Playback is reconnecting. Try again once it is ready."
 msgstr "Trình phát nhạc đang kết nối lại. Hãy thử lại khi sẵn sàng."
 
-#: src/app.rs:3647
+#: src/app.rs:3667
 msgid "The audio cache folder is a symbolic link."
 msgstr "Thư mục bộ nhớ đệm âm thanh là một liên kết tượng trưng."
 
 #. Translators: {error} describes a filesystem or playback error.
-#: src/app.rs:3654
+#: src/app.rs:3674
 #, rust-format
 msgid "Couldn't clear audio cache: {error}"
 msgstr "Không thể xóa bộ nhớ đệm âm thanh: {error}"
 
 #. Translators: {name} is the name of a speaker or other playback device.
-#: src/app.rs:3718
+#: src/app.rs:3738
 #, rust-format
 msgid "{name} is ready"
 msgstr "{name} đã sẵn sàng"
 
 #. Translators: {error} is a sentence saying why the proxy password could not be stored.
-#: src/app.rs:3775
+#: src/app.rs:3795
 #, rust-format
 msgid ""
 "{error} The original settings file is kept intact; changed preferences are "
@@ -818,22 +830,22 @@ msgstr ""
 "lưu."
 
 #. Translators: {version} is a version number such as 1.4.0.
-#: src/app.rs:3966
+#: src/app.rs:3986
 #, rust-format
 msgid "Spotifast {version} is available"
 msgstr "Đã có Spotifast {version}"
 
-#: src/app.rs:3977
+#: src/app.rs:3997
 msgid "Spotifast is up to date"
 msgstr "Spotifast đang ở phiên bản mới nhất"
 
 #. Translators: {error} is an error message.
-#: src/app.rs:3985
+#: src/app.rs:4005
 #, rust-format
 msgid "Couldn't check for updates: {error}"
 msgstr "Không thể kiểm tra bản cập nhật: {error}"
 
-#: src/app.rs:4069
+#: src/app.rs:4089
 msgid ""
 "Soloist could not download its renewal. It will retry tomorrow; the current "
 "build is still installed."
@@ -841,7 +853,7 @@ msgstr ""
 "Soloist không thể tải bản gia hạn. Sẽ thử lại vào ngày mai; bản dựng hiện "
 "tại vẫn được cài đặt."
 
-#: src/app.rs:4070
+#: src/app.rs:4090
 msgid ""
 "Spotify's new Soloist build kept crashing on this computer, so Spotifast "
 "went back to the previous one."
@@ -849,7 +861,7 @@ msgstr ""
 "Bản dựng Soloist mới của Spotify liên tục gặp sự cố trên máy tính này, nên "
 "Spotifast đã quay về bản trước đó."
 
-#: src/app.rs:4081
+#: src/app.rs:4101
 msgid ""
 "Soloist will use this key until Spotifast quits, but can't save it: no "
 "Secret portal backend answered. Enable one, such as GNOME Keyring or "
@@ -859,7 +871,7 @@ msgstr ""
 "khóa: không có backend nào của cổng Secret phản hồi. Hãy bật một backend, "
 "chẳng hạn như GNOME Keyring hoặc KWallet, để giữ khóa."
 
-#: src/app.rs:4083
+#: src/app.rs:4103
 msgid ""
 "Soloist will use this key until Spotifast quits, but can't save it: the "
 "system credential store is unavailable. Unlock or enable it to keep the key."
@@ -868,80 +880,80 @@ msgstr ""
 "khóa: kho thông tin xác thực hệ thống không khả dụng. Hãy mở khóa hoặc bật "
 "kho này để giữ khóa."
 
-#: src/app.rs:4377
+#: src/app.rs:4400
 #, rust-format
 msgid "Spotify connection: {error}"
 msgstr "Kết nối Spotify: {error}"
 
-#: src/app.rs:4379
+#: src/app.rs:4402
 #, rust-format
 msgid "Local playback: {error}"
 msgstr "Phát nhạc cục bộ: {error}"
 
-#: src/app.rs:4387
+#: src/app.rs:4410
 msgid "Opening your browser to connect Spotify"
 msgstr "Đang mở trình duyệt để kết nối Spotify"
 
-#: src/app.rs:4389
+#: src/app.rs:4412
 msgid "Opening your browser to set up local playback"
 msgstr "Đang mở trình duyệt để thiết lập phát nhạc cục bộ"
 
-#: src/app.rs:4883
+#: src/app.rs:4908
 msgid "Spotify audio disconnected. Reconnecting local playback"
 msgstr "Âm thanh Spotify bị ngắt kết nối. Đang kết nối lại phát nhạc cục bộ"
 
-#: src/app.rs:5003 src/app/radio.rs:191 src/ui/radio.rs:35 src/ui/radio.rs:78
+#: src/app.rs:5028 src/app/radio.rs:191 src/ui/radio.rs:35 src/ui/radio.rs:78
 msgid "Radio"
 msgstr "Radio"
 
-#: src/app.rs:5037 src/api/models.rs:299 src/ui/artist.rs:690
+#: src/app.rs:5062 src/api/models.rs:299 src/ui/artist.rs:690
 #: src/ui/prerelease.rs:86
 msgid "Album"
 msgstr "Album"
 
-#: src/app.rs:5075 src/ui/show.rs:190
+#: src/app.rs:5100 src/ui/show.rs:190
 msgid "Podcast"
 msgstr "Podcast"
 
 #. Translators: {count} is the number of visualizer presets added.
-#: src/app.rs:5823
+#: src/app.rs:5849
 #, rust-format
 msgid "Added {count} MilkDrop preset"
 msgid_plural "Added {count} MilkDrop presets"
 msgstr[0] "Đã thêm {count} preset MilkDrop"
 
 #. Translators: {error} is an error message.
-#: src/app.rs:5844
+#: src/app.rs:5870
 #, rust-format
 msgid "Couldn't fetch presets: {error}"
 msgstr "Không thể tải preset: {error}"
 
-#: src/app.rs:5937
+#: src/app.rs:5963
 msgid "Downloading MilkDrop preset packs"
 msgstr "Đang tải gói preset MilkDrop"
 
 #. Translators: {folder} is a folder path and {error} is an error message.
-#: src/app.rs:6143
+#: src/app.rs:6169
 #, rust-format
 msgid "Couldn't open {folder}: {error}"
 msgstr "Không thể mở {folder}: {error}"
 
 #. Translators: {skin} is the name of a Winamp skin.
-#: src/app.rs:6434
+#: src/app.rs:6460
 #, rust-format
 msgid "Added {skin} skin"
 msgstr "Đã thêm skin {skin}"
 
-#: src/app.rs:6538
+#: src/app.rs:6564
 msgid "Proxy applied. Restarting local playback."
 msgstr "Đã áp dụng Proxy. Đang khởi động lại phát nhạc cục bộ."
 
-#: src/app.rs:6540
+#: src/app.rs:6566
 msgid "Proxy settings applied"
 msgstr "Đã áp dụng cài đặt Proxy"
 
 #. Translators: {error} is an error message.
-#: src/app.rs:6547
+#: src/app.rs:6573
 #, rust-format
 msgid ""
 "Proxy could not be applied: {error}. Previous connection settings are still "
@@ -949,253 +961,253 @@ msgid ""
 msgstr ""
 "Không thể áp dụng Proxy: {error}. Vẫn đang dùng cài đặt kết nối trước đó."
 
-#: src/app.rs:8328
+#: src/app.rs:8355
 msgid ""
 "Spotify hasn't confirmed your playlist changes yet. Try refreshing again."
 msgstr ""
 "Spotify chưa xác nhận thay đổi danh sách phát của bạn. Hãy thử làm mới lại."
 
-#: src/app.rs:8939
+#: src/app.rs:8966
 msgid "Queue cleared"
 msgstr "Đã xóa hàng đợi"
 
 #. Translators: Keep {date} unchanged. It is a date in YYYY-MM-DD form.
-#: src/app.rs:8969 src/app.rs:35456
+#: src/app.rs:8996 src/app.rs:35438
 #, rust-format
 msgid "Queue {date}"
 msgstr "Hàng đợi {date}"
 
-#: src/app.rs:9806 src/ui/login.rs:185
+#: src/app.rs:9833 src/ui/login.rs:185
 msgid "Your Spotify sign-in expired. Please sign in again."
 msgstr "Phiên đăng nhập Spotify của bạn đã hết hạn. Vui lòng đăng nhập lại."
 
 #. Translators: {error} is an error message.
-#: src/app.rs:9813
+#: src/app.rs:9840
 #, rust-format
 msgid "Couldn't load your profile: {error}"
 msgstr "Không thể tải hồ sơ của bạn: {error}"
 
 #. Translators: {error} is an error message.
-#: src/app.rs:9885
+#: src/app.rs:9912
 #, rust-format
 msgid "Couldn't list devices: {error}"
 msgstr "Không thể liệt kê thiết bị: {error}"
 
 #. Translators: {error} is an error message.
-#: src/app.rs:10393
+#: src/app.rs:10420
 #, rust-format
 msgid "Couldn't load more playlists: {error}"
 msgstr "Không thể tải thêm danh sách phát: {error}"
 
 #. Translators: {name} is a playlist name.
-#: src/app.rs:10686
+#: src/app.rs:10713
 #, rust-format
 msgid "Created {name}"
 msgstr "Đã tạo {name}"
 
 #. Translators: {error} is an error message.
-#: src/app.rs:10718
+#: src/app.rs:10745
 #, rust-format
 msgid "Couldn't create the playlist: {error}"
 msgstr "Không thể tạo danh sách phát: {error}"
 
-#: src/app.rs:10773
+#: src/app.rs:10800
 msgid "Playlist cover updated"
 msgstr "Đã cập nhật ảnh bìa danh sách phát"
 
-#: src/app.rs:10782
+#: src/app.rs:10809
 msgid "Playlist updated"
 msgstr "Đã cập nhật danh sách phát"
 
 #. Translators: {error} is an error message.
-#: src/app.rs:10792 src/app.rs:10961
+#: src/app.rs:10819 src/app.rs:10988
 #, rust-format
 msgid "Couldn't update the playlist: {error}"
 msgstr "Không thể cập nhật danh sách phát: {error}"
 
 #. Translators: {error} is an error message.
-#: src/app.rs:10898
+#: src/app.rs:10925
 #, rust-format
 msgid "Playlist change failed: {error}"
 msgstr "Thay đổi danh sách phát thất bại: {error}"
 
-#: src/app.rs:10943
+#: src/app.rs:10970
 msgid "Added to Your Library"
 msgstr "Đã thêm vào Thư viện"
 
-#: src/app.rs:10945 src/app.rs:11220
+#: src/app.rs:10972 src/app.rs:11247
 msgid "Removed from Your Library"
 msgstr "Đã xóa khỏi Thư viện"
 
-#: src/app.rs:11213
+#: src/app.rs:11240
 msgid "Added to Liked Songs"
 msgstr "Đã thêm vào Bài hát đã thích"
 
-#: src/app.rs:11215
+#: src/app.rs:11242
 msgid "Removed from Liked Songs"
 msgstr "Đã xóa khỏi Bài hát đã thích"
 
-#: src/app.rs:11217
+#: src/app.rs:11244
 msgid "Following artist"
 msgstr "Đang theo dõi nghệ sĩ"
 
-#: src/app.rs:11218
+#: src/app.rs:11245
 msgid "Unfollowed artist"
 msgstr "Đã bỏ theo dõi nghệ sĩ"
 
-#: src/app.rs:11219
+#: src/app.rs:11246
 msgid "Saved to Your Library"
 msgstr "Đã lưu vào Thư viện"
 
 #. Translators: {error} is an error message.
-#: src/app.rs:11230
+#: src/app.rs:11257
 #, rust-format
 msgid "Couldn't update your library: {error}"
 msgstr "Không thể cập nhật thư viện của bạn: {error}"
 
 #. Translators: {query} is the words someone searched for.
-#: src/app.rs:11282
+#: src/app.rs:11309
 #, rust-format
 msgid "Nothing on Spotify matches “{query}”"
 msgstr "Không có nội dung nào trên Spotify khớp với “{query}”"
 
 #. Translators: {query} is the words someone searched for; {error} is an error message.
-#: src/app.rs:11290
+#: src/app.rs:11317
 #, rust-format
 msgid "Couldn't search for “{query}”: {error}"
 msgstr "Không thể tìm kiếm “{query}”: {error}"
 
 #. Translators: {error} is an error message.
-#: src/app.rs:11643
+#: src/app.rs:11670
 #, rust-format
 msgid "Cannot open this song: {error}"
 msgstr "Không thể mở bài hát này: {error}"
 
-#: src/app.rs:11657
+#: src/app.rs:11684
 msgid "This episode's podcast is not on Spotify"
 msgstr "Podcast của tập này không có trên Spotify"
 
 #. Translators: {error} is an error message.
-#: src/app.rs:11662
+#: src/app.rs:11689
 #, rust-format
 msgid "Cannot open this episode: {error}"
 msgstr "Không thể mở tập này: {error}"
 
 #. Translators: {error} is an error message.
-#: src/app.rs:11797 src/app.rs:11821
+#: src/app.rs:11824 src/app.rs:11848
 #, rust-format
 msgid "Couldn't add to queue: {error}"
 msgstr "Không thể thêm vào hàng đợi: {error}"
 
-#: src/app.rs:11993
+#: src/app.rs:12020
 msgid "This song's album is not on Spotify"
 msgstr "Album của bài hát này không có trên Spotify"
 
-#: src/app.rs:12010
+#: src/app.rs:12037
 msgid "Spotifast cannot open this kind of Spotify link"
 msgstr "Spotifast không thể mở loại liên kết Spotify này"
 
-#: src/app.rs:12036 src/app.rs:14437 src/app.rs:14455 src/app.rs:14464
-#: src/app.rs:14520 src/app.rs:14580 src/app.rs:14593 src/app.rs:14602
-#: src/app.rs:14623
+#: src/app.rs:12063 src/app.rs:14486 src/app.rs:14504 src/app.rs:14513
+#: src/app.rs:14569 src/app.rs:14629 src/app.rs:14642 src/app.rs:14651
+#: src/app.rs:14672
 msgid "Couldn't load the album's songs in order. Try again"
 msgstr "Không thể tải các bài hát của album theo thứ tự. Hãy thử lại"
 
-#: src/app.rs:12411
+#: src/app.rs:12438
 msgid "Nothing is playing. Pick something first"
 msgstr "Chưa có nội dung nào đang phát. Hãy chọn một bài trước"
 
-#: src/app.rs:12776 src/ui/collection.rs:1342
+#: src/app.rs:12803 src/ui/collection.rs:1380
 msgid "You're offline. Reconnect to load more songs."
 msgstr "Bạn đang ngoại tuyến. Kết nối lại để tải thêm bài hát."
 
-#: src/app.rs:13004
+#: src/app.rs:13047
 msgid "Choose a device, or enable playback on this computer"
 msgstr "Chọn một thiết bị, hoặc bật phát nhạc trên máy tính này"
 
-#: src/app.rs:13504
+#: src/app.rs:13553
 msgid "Pick something to play"
 msgstr "Chọn nội dung để phát"
 
 #. Translators: {error} is an error message.
-#: src/app.rs:14290
+#: src/app.rs:14339
 #, rust-format
 msgid "Couldn't switch device: {error}"
 msgstr "Không thể chuyển thiết bị: {error}"
 
 #. Translators: {name} is an album name.
-#: src/app.rs:14409
+#: src/app.rs:14458
 #, rust-format
 msgid "Loading {name} to queue…"
 msgstr "Đang tải {name} vào hàng đợi…"
 
-#: src/app.rs:14428
+#: src/app.rs:14477
 msgid "Playback device changed. Add the album to queue again"
 msgstr "Thiết bị phát đã thay đổi. Hãy thêm lại album vào hàng đợi"
 
 #. Translators: {name} is an album name and {error} is an error message.
-#: src/app.rs:14444
+#: src/app.rs:14493
 #, rust-format
 msgid "Couldn't add {name} to queue: {error}"
 msgstr "Không thể thêm {name} vào hàng đợi: {error}"
 
-#: src/app.rs:14674
+#: src/app.rs:14723
 msgid "This album has no playable songs to queue"
 msgstr "Album này không có bài hát nào phát được để thêm vào hàng đợi"
 
 #. Translators: {count} is a number of songs and {name} is an album name.
-#: src/app.rs:14683
+#: src/app.rs:14732
 #, rust-format
 msgid "{count} song from {name} added to queue"
 msgid_plural "{count} songs from {name} added to queue"
 msgstr[0] "Đã thêm {count} bài hát từ {name} vào hàng đợi"
 
 #. Translators: {count} is a number of songs.
-#: src/app.rs:14731
+#: src/app.rs:14780
 #, rust-format
 msgid "{count} song added to queue"
 msgid_plural "{count} songs added to queue"
 msgstr[0] "Đã thêm {count} bài hát vào hàng đợi"
 
 #. Translators: {name} is a song, episode, album, or playlist name.
-#: src/app.rs:14771
+#: src/app.rs:14820
 #, rust-format
 msgid "{name} added to queue"
 msgstr "Đã thêm {name} vào hàng đợi"
 
-#: src/app.rs:15204
+#: src/app.rs:15236
 msgid "This episode is only for the podcast's subscribers."
 msgstr "Tập này chỉ dành cho người đăng ký podcast."
 
-#: src/app.rs:15556
+#: src/app.rs:15588
 msgid "The clipboard has no Spotify song links"
 msgstr "Bảng nhớ tạm không có liên kết bài hát Spotify nào"
 
 #. Translators: {count} is the number of pasted links that failed.
-#: src/app.rs:15637
+#: src/app.rs:15669
 #, rust-format
 msgid "{count} pasted link could not be added"
 msgid_plural "{count} pasted links could not be added"
 msgstr[0] "Không thể thêm {count} liên kết đã dán"
 
-#: src/app.rs:16543
+#: src/app.rs:16577
 msgid "Spotify doesn't let apps remove a playlist description, so it was kept"
 msgstr ""
 "Spotify không cho phép ứng dụng xóa mô tả danh sách phát nên mô tả đã được "
 "giữ lại"
 
-#: src/app.rs:16607 src/app.rs:16626
+#: src/app.rs:16641 src/app.rs:16660
 msgid "Link copied"
 msgstr "Đã sao chép liên kết"
 
 #. Translators: {count} is a number of song links, always more than one.
-#: src/app.rs:16630
+#: src/app.rs:16664
 #, rust-format
 msgid "{count} link copied"
 msgid_plural "{count} links copied"
 msgstr[0] "Đã sao chép {count} liên kết"
 
-#: src/app.rs:16935
+#: src/app.rs:16973
 msgid ""
 "Spotify doesn't let apps reorder your playlists, so this order is saved on "
 "this computer"
@@ -1203,88 +1215,88 @@ msgstr ""
 "Spotify không cho phép ứng dụng sắp xếp lại danh sách phát của bạn nên thứ "
 "tự này được lưu trên máy tính này"
 
-#: src/app.rs:17111
+#: src/app.rs:17143
 msgid "Restarting local playback"
 msgstr "Đang khởi động lại trình phát cục bộ"
 
-#: src/app.rs:17147
+#: src/app.rs:17179
 msgid "Local playback needs Spotify Premium"
 msgstr "Phát nhạc cục bộ cần có Spotify Premium"
 
-#: src/app.rs:17199
+#: src/app.rs:17231
 msgid "Play history cleared"
 msgstr "Đã xóa lịch sử phát"
 
 #. Translators: {size} is a size in megabytes, such as 12.5.
-#: src/app.rs:17218
+#: src/app.rs:17250
 #, rust-format
 msgid "Cleared {size} MB of artwork"
 msgstr "Đã xóa {size} MB ảnh bìa"
 
 #. Translators: {error} is an error message.
-#: src/app.rs:17224
+#: src/app.rs:17256
 #, rust-format
 msgid "Couldn't clear artwork: {error}"
 msgstr "Không thể xóa ảnh bìa: {error}"
 
 #. Translators: {name} is the name of a visualizer preset pack.
-#: src/app.rs:17537
+#: src/app.rs:17565
 #, rust-format
 msgid "Downloading {name} presets"
 msgstr "Đang tải mẫu thiết lập {name}"
 
-#: src/app.rs:17623
+#: src/app.rs:17651
 msgid "The update is installed. Restart your computer to finish it."
 msgstr "Đã cài đặt bản cập nhật. Khởi động lại máy tính để hoàn tất."
 
-#: src/app.rs:19173
+#: src/app.rs:19143
 msgid "Couldn't start playback"
 msgstr "Không thể bắt đầu phát nhạc"
 
-#: src/app.rs:19174
+#: src/app.rs:19144
 msgid "Couldn't pause"
 msgstr "Không thể tạm dừng"
 
-#: src/app.rs:19175
+#: src/app.rs:19145
 msgid "Couldn't skip"
 msgstr "Không thể bỏ qua bài"
 
-#: src/app.rs:19176
+#: src/app.rs:19146
 msgid "Couldn't go back"
 msgstr "Không thể quay lại bài trước"
 
-#: src/app.rs:19177
+#: src/app.rs:19147
 msgid "Couldn't seek"
 msgstr "Không thể tua"
 
-#: src/app.rs:19178
+#: src/app.rs:19148
 msgid "Couldn't change the volume"
 msgstr "Không thể thay đổi âm lượng"
 
-#: src/app.rs:19179
+#: src/app.rs:19149
 msgid "Couldn't change shuffle"
 msgstr "Không thể thay đổi phát ngẫu nhiên"
 
-#: src/app.rs:19180
+#: src/app.rs:19150
 msgid "Couldn't change repeat"
 msgstr "Không thể thay đổi chế độ lặp lại"
 
-#: src/app.rs:19229
+#: src/app.rs:19199
 msgid ""
 "Spotify is rate limiting requests or having an outage; try again in a moment."
 msgstr ""
 "Spotify đang giới hạn số lượng yêu cầu hoặc gặp sự cố; vui lòng thử lại sau "
 "giây lát."
 
-#: src/app.rs:19232
+#: src/app.rs:19202
 msgid "Choose a device from the devices menu first."
 msgstr "Hãy chọn một thiết bị từ menu thiết bị trước."
 
-#: src/app.rs:19276 src/ui/mod.rs:493
+#: src/app.rs:19246 src/ui/mod.rs:501
 msgid "Spotify won't let this computer play this song right now."
 msgstr "Spotify hiện không cho phép máy tính này phát bài hát này."
 
-#: src/app.rs:19283
+#: src/app.rs:19253
 msgid ""
 "No audio output device was found. Connect or enable one, then press play "
 "again."
@@ -1292,20 +1304,20 @@ msgstr ""
 "Không tìm thấy thiết bị xuất âm thanh nào. Hãy kết nối hoặc bật một thiết bị "
 "rồi nhấn phát lại."
 
-#: src/app.rs:19297
+#: src/app.rs:19267
 msgid ""
 "Spotify doesn't make this playlist's songs available to third-party apps."
 msgstr ""
 "Spotify không cung cấp các bài hát trong danh sách phát này cho ứng dụng bên "
 "thứ ba."
 
-#: src/app.rs:19543
+#: src/app.rs:19517
 msgid "Spotify sign-in expired. Sign in again, then retry the cover upload."
 msgstr ""
 "Phiên đăng nhập Spotify đã hết hạn. Hãy đăng nhập lại rồi thử tải ảnh bìa "
 "lên lại."
 
-#: src/app.rs:19548
+#: src/app.rs:19522
 msgid ""
 "Spotify refused this cover. Check that you own the playlist, then sign in "
 "again to grant image upload permission. If you use your own Client ID, "
@@ -1315,19 +1327,19 @@ msgstr ""
 "phát này không, rồi đăng nhập lại để cấp quyền tải ảnh lên. Nếu bạn dùng "
 "Client ID riêng, hãy ủy quyền lại trong phần Cài đặt."
 
-#: src/app.rs:19552
+#: src/app.rs:19526
 msgid "Spotify rejected the image size. Choose a smaller image."
 msgstr "Spotify đã từ chối kích thước ảnh. Hãy chọn ảnh nhỏ hơn."
 
 #. Translators: {error} is an error message.
-#: src/app.rs:19555
+#: src/app.rs:19529
 #, rust-format
 msgid "Couldn't upload the cover: {error}. Try again."
 msgstr "Không thể tải ảnh bìa lên: {error}. Hãy thử lại."
 
 #. Translators: Keep {track} unchanged. It is the name of the song,
 #. playlist, album, or artist the radio is based on, not translated.
-#: src/app.rs:35476 src/app/radio.rs:38
+#: src/app.rs:35458 src/app/radio.rs:38
 #, rust-format
 msgid "{track} Radio"
 msgstr "{track} Radio"
@@ -1337,7 +1349,7 @@ msgid "Preset name"
 msgstr "Tên mẫu thiết lập"
 
 #. Translators: a search keyword for saving equalizer presets.
-#: src/ui/settings.rs:101 src/ui/settings.rs:2277
+#: src/ui/settings.rs:101 src/ui/settings.rs:2332
 msgid "Save preset"
 msgstr "Lưu mẫu thiết lập"
 
@@ -1347,75 +1359,114 @@ msgstr "Lưu mẫu thiết lập"
 msgid "Delete “{name}”"
 msgstr "Xóa “{name}”"
 
-#: src/ui/settings.rs:400
-msgid ""
-"Play the local files your playlists list from a folder on this computer."
+#: src/ui/settings.rs:399
+msgid "Songs in its subfolders are found too. MP3 and FLAC files play."
 msgstr ""
-"Phát các tệp cục bộ có trong danh sách phát từ một thư mục trên máy tính này."
+"Bài hát trong các thư mục con cũng được tìm thấy. Phát được tệp MP3 và FLAC."
 
-#. Translators: {count} is a number of songs, {folder} a folder on this computer.
-#: src/ui/settings.rs:409
+#. Translators: {count} is a number of songs found in the folders on this computer.
+#: src/ui/settings.rs:408
 #, rust-format
-msgid "{count} song in {folder}"
-msgid_plural "{count} songs in {folder}"
-msgstr[0] "{count} bài hát trong {folder}"
+msgid "{count} song found."
+msgid_plural "{count} songs found."
+msgstr[0] "Đã tìm thấy {count} bài hát."
 
-#. Translators: {folder} is a folder on this computer.
-#: src/ui/settings.rs:416
+#: src/ui/settings.rs:415
+msgid "Still looking…"
+msgstr "Vẫn đang tìm…"
+
+#. Translators: Files beside a folder this computer does not let Spotifast read.
+#: src/ui/settings.rs:424
 #, rust-format
-msgid "Looking for songs in {folder}…"
-msgstr "Đang tìm bài hát trong {folder}…"
+msgid ""
+"{count} beside a protected folder can't play. Move it to a folder of its own."
+msgid_plural ""
+"{count} beside a protected folder can't play. Move them to a folder of their "
+"own."
+msgstr[0] ""
+"Không thể phát {count} bài hát nằm cạnh một thư mục được bảo vệ. Hãy chuyển "
+"chúng vào thư mục riêng."
 
-#: src/ui/settings.rs:427
-msgid "Connected"
-msgstr "Đã kết nối"
+#: src/ui/settings.rs:440
+msgid "Library preferences"
+msgstr "Tùy chọn thư viện"
 
-#: src/ui/settings.rs:429 src/ui/settings.rs:718
-msgid "Finish authorizing in your browser."
-msgstr "Hoàn tất ủy quyền trong trình duyệt của bạn."
+#: src/ui/settings.rs:446
+msgid "Local audio files"
+msgstr "Tệp âm thanh cục bộ"
 
-#: src/ui/settings.rs:434
-msgid "Waiting for network…"
-msgstr "Đang chờ kết nối mạng…"
+#: src/ui/settings.rs:447
+msgid "Show local audio files in your library."
+msgstr "Hiển thị tệp âm thanh cục bộ trong thư viện của bạn."
 
-#: src/ui/settings.rs:435 src/ui/settings.rs:700
-msgid "Authorize"
-msgstr "Ủy quyền"
+#. Translators: The Downloads folder on this computer.
+#: src/ui/settings.rs:451
+msgid "Downloads"
+msgstr "Tải xuống"
 
-#: src/ui/settings.rs:471 src/ui/keys.rs:431 src/ui/palette.rs:129
-#: src/ui/topbar.rs:599 src/ui/topbar.rs:660
-msgid "Settings"
-msgstr "Cài đặt"
+#. Translators: The Music folder on this computer.
+#: src/ui/settings.rs:457
+msgid "Music library"
+msgstr "Thư viện nhạc"
 
-#: src/ui/settings.rs:489
-msgid "Search settings"
-msgstr "Tìm kiếm cài đặt"
+#: src/ui/settings.rs:466
+msgid "Add a source"
+msgstr "Thêm nguồn"
 
-#: src/ui/settings.rs:505
-msgid "Spotify Soloist"
-msgstr "Spotify Soloist"
+#: src/ui/settings.rs:494 src/ui/dialogs.rs:108
+msgid "Remove"
+msgstr "Xóa"
 
-#: src/ui/settings.rs:510
-msgid "Playback lossless setup key download updates"
-msgstr "phát nhạc lossless thiết lập khóa tải xuống cập nhật"
-
-#: src/ui/settings.rs:525
+#: src/ui/settings.rs:497 src/ui/settings.rs:625
 msgid "Open folder"
 msgstr "Mở thư mục"
 
-#: src/ui/settings.rs:537 src/ui/topbar.rs:519
+#: src/ui/settings.rs:526
+msgid "Connected"
+msgstr "Đã kết nối"
+
+#: src/ui/settings.rs:528 src/ui/settings.rs:818
+msgid "Finish authorizing in your browser."
+msgstr "Hoàn tất ủy quyền trong trình duyệt của bạn."
+
+#: src/ui/settings.rs:533
+msgid "Waiting for network…"
+msgstr "Đang chờ kết nối mạng…"
+
+#: src/ui/settings.rs:534 src/ui/settings.rs:800
+msgid "Authorize"
+msgstr "Ủy quyền"
+
+#: src/ui/settings.rs:570 src/ui/local_files.rs:164 src/ui/keys.rs:431
+#: src/ui/palette.rs:130 src/ui/topbar.rs:600 src/ui/topbar.rs:661
+msgid "Settings"
+msgstr "Cài đặt"
+
+#: src/ui/settings.rs:589
+msgid "Search settings"
+msgstr "Tìm kiếm cài đặt"
+
+#: src/ui/settings.rs:605
+msgid "Spotify Soloist"
+msgstr "Spotify Soloist"
+
+#: src/ui/settings.rs:610
+msgid "Playback lossless setup key download updates"
+msgstr "phát nhạc lossless thiết lập khóa tải xuống cập nhật"
+
+#: src/ui/settings.rs:637 src/ui/topbar.rs:520
 msgid "Account"
 msgstr "Tài khoản"
 
-#: src/ui/settings.rs:538 src/ui/topbar.rs:617
+#: src/ui/settings.rs:638 src/ui/topbar.rs:618
 msgid "Sign out"
 msgstr "Đăng xuất"
 
-#: src/ui/settings.rs:541
+#: src/ui/settings.rs:641
 msgid "Spotify registration"
 msgstr "Đăng ký Spotify"
 
-#: src/ui/settings.rs:545
+#: src/ui/settings.rs:645
 msgid ""
 "You're still on the shared sign-in Spotifast used before, which Spotify can "
 "stop accepting at any time. Register Spotifast to keep listening."
@@ -1424,204 +1475,204 @@ msgstr ""
 "đây; Spotify có thể ngừng chấp nhận bất cứ lúc nào. Hãy đăng ký Spotifast để "
 "tiếp tục nghe nhạc."
 
-#: src/ui/settings.rs:550
+#: src/ui/settings.rs:650
 msgid "Spotifast connects with the Client ID you registered with Spotify."
 msgstr "Spotifast kết nối bằng Client ID bạn đã đăng ký với Spotify."
 
-#: src/ui/settings.rs:555 src/ui/dialogs.rs:62 src/ui/login.rs:456
-#: src/ui/mod.rs:468
+#: src/ui/settings.rs:655 src/ui/dialogs.rs:62 src/ui/login.rs:456
+#: src/ui/mod.rs:476
 msgid "Register Spotifast"
 msgstr "Đăng ký Spotifast"
 
-#: src/ui/settings.rs:558
+#: src/ui/settings.rs:658
 msgid "It takes about two minutes in Spotify's developer dashboard."
 msgstr ""
 "Chỉ mất khoảng hai phút trong trang quản trị nhà phát triển của Spotify."
 
-#: src/ui/settings.rs:563
+#: src/ui/settings.rs:663
 msgid "Spotifast registered"
 msgstr "Đã đăng ký Spotifast"
 
-#: src/ui/settings.rs:567
+#: src/ui/settings.rs:667
 msgid ""
 "Supported requests use your Client ID. Other requests use the shared sign-in."
 msgstr ""
 "Các yêu cầu được hỗ trợ sẽ dùng Client ID của bạn. Các yêu cầu khác dùng "
 "đăng nhập chung."
 
-#: src/ui/settings.rs:572
+#: src/ui/settings.rs:672
 msgid "Spotifast uses your Client ID for Spotify's Web API."
 msgstr "Spotifast dùng Client ID của bạn cho Web API của Spotify."
 
-#: src/ui/settings.rs:578
+#: src/ui/settings.rs:678
 msgid "Authorize your Client ID"
 msgstr "Ủy quyền Client ID của bạn"
 
-#: src/ui/settings.rs:581
+#: src/ui/settings.rs:681
 msgid "Spotify opens in your browser to verify the account."
 msgstr "Spotify sẽ mở trong trình duyệt để xác minh tài khoản."
 
-#: src/ui/settings.rs:611
+#: src/ui/settings.rs:711
 msgid "Spotify Free, local playback needs Premium"
 msgstr "Spotify Free, phát nhạc cục bộ cần Premium"
 
 #. Translators: {username} is the Spotify account's user name.
-#: src/ui/settings.rs:625
+#: src/ui/settings.rs:725
 #, rust-format
 msgid "Connected as {username}"
 msgstr "Đã kết nối dưới tên {username}"
 
-#: src/ui/settings.rs:658 src/ui/login.rs:386
+#: src/ui/settings.rs:758 src/ui/login.rs:386
 msgid "Client ID"
 msgstr "Client ID"
 
-#: src/ui/settings.rs:688
+#: src/ui/settings.rs:788
 msgid "Setup guide"
 msgstr "Hướng dẫn thiết lập"
 
-#: src/ui/settings.rs:712
+#: src/ui/settings.rs:812
 msgctxt "playback status"
 msgid "Ready"
 msgstr "Sẵn sàng"
 
-#: src/ui/settings.rs:713
+#: src/ui/settings.rs:813
 msgid "This computer is a Spotify Connect device."
 msgstr "Máy tính này là một thiết bị Spotify Connect."
 
-#: src/ui/settings.rs:717
+#: src/ui/settings.rs:817
 msgctxt "playback status"
 msgid "Setting up"
 msgstr "Đang thiết lập"
 
-#: src/ui/settings.rs:722
+#: src/ui/settings.rs:822
 msgctxt "playback status"
 msgid "Connecting"
 msgstr "Đang kết nối"
 
-#: src/ui/settings.rs:727
+#: src/ui/settings.rs:827
 msgctxt "playback status"
 msgid "Waiting for network"
 msgstr "Đang chờ mạng"
 
-#: src/ui/settings.rs:730
+#: src/ui/settings.rs:830
 msgid "Waiting for network connectivity to resume playback."
 msgstr "Đang chờ kết nối mạng để tiếp tục phát nhạc."
 
-#: src/ui/settings.rs:735
+#: src/ui/settings.rs:835
 msgctxt "playback status"
 msgid "Unavailable"
 msgstr "Không khả dụng"
 
-#: src/ui/settings.rs:740
+#: src/ui/settings.rs:840
 msgctxt "playback status"
 msgid "Not set up"
 msgstr "Chưa thiết lập"
 
-#: src/ui/settings.rs:743
+#: src/ui/settings.rs:843
 msgid "Requires Spotify Premium and a one-time browser sign-in."
 msgstr "Yêu cầu Spotify Premium và đăng nhập một lần qua trình duyệt."
 
-#: src/ui/settings.rs:745
+#: src/ui/settings.rs:845
 msgid "Enable playback here"
 msgstr "Bật phát nhạc tại đây"
 
-#: src/ui/settings.rs:752
+#: src/ui/settings.rs:852
 msgid "Playback on this computer"
 msgstr "Phát nhạc trên máy tính này"
 
-#: src/ui/settings.rs:754
+#: src/ui/settings.rs:854
 msgid "Application"
 msgstr "Ứng dụng"
 
-#: src/ui/settings.rs:756 src/ui/soloist.rs:861 src/ui/soloist.rs:974
+#: src/ui/settings.rs:856 src/ui/soloist.rs:861 src/ui/soloist.rs:974
 msgid "Normalize volume"
 msgstr "Chuẩn hóa âm lượng"
 
-#: src/ui/settings.rs:757
+#: src/ui/settings.rs:857
 msgid "Autoplay"
 msgstr "Tự động phát"
 
-#: src/ui/settings.rs:758
+#: src/ui/settings.rs:858
 msgid "Gapless playback"
 msgstr "Phát liên tục không ngắt quãng"
 
-#: src/ui/settings.rs:759
+#: src/ui/settings.rs:859
 msgid "Keep music playing when the window closes"
 msgstr "Tiếp tục phát nhạc khi đóng cửa sổ"
 
-#: src/ui/settings.rs:760
+#: src/ui/settings.rs:860
 msgid "Audio cache"
 msgstr "Bộ nhớ đệm âm thanh"
 
-#: src/ui/settings.rs:761
+#: src/ui/settings.rs:861
 msgid "Apply and restart playback"
 msgstr "Áp dụng và khởi động lại phát nhạc"
 
-#: src/ui/settings.rs:762
+#: src/ui/settings.rs:862
 msgid "Restart local playback to apply these settings."
 msgstr "Khởi động lại trình phát cục bộ để áp dụng các cài đặt này."
 
-#: src/ui/settings.rs:763
+#: src/ui/settings.rs:863
 msgid "Show in Dock"
 msgstr "Hiện trên Dock"
 
-#: src/ui/settings.rs:764
+#: src/ui/settings.rs:864
 msgid "Start with your computer"
 msgstr "Khởi động cùng máy tính"
 
 #. Translators: {status} is a playback state such as Ready or Not set up.
-#: src/ui/settings.rs:778
+#: src/ui/settings.rs:878
 #, rust-format
 msgid "Status: {status}"
 msgstr "Trạng thái: {status}"
 
-#: src/ui/settings.rs:782
+#: src/ui/settings.rs:882
 msgid "Device name"
 msgstr "Tên thiết bị"
 
-#: src/ui/settings.rs:783
+#: src/ui/settings.rs:883
 msgid "How this computer appears in Spotify Connect."
 msgstr "Cách máy tính này hiển thị trong Spotify Connect."
 
-#: src/ui/settings.rs:786 src/ui/soloist.rs:856 src/ui/soloist.rs:1035
+#: src/ui/settings.rs:886 src/ui/soloist.rs:856 src/ui/soloist.rs:1035
 msgid "Audio quality"
 msgstr "Chất lượng âm thanh"
 
-#: src/ui/settings.rs:787
+#: src/ui/settings.rs:887
 msgid "Higher bitrates use more data and cache space."
 msgstr "Bitrate cao hơn sẽ tốn nhiều dữ liệu và dung lượng bộ nhớ đệm hơn."
 
-#: src/ui/settings.rs:791
+#: src/ui/settings.rs:891
 msgid "Keep loud and quiet tracks at a similar level."
 msgstr "Giữ các bài hát lớn và nhỏ ở mức âm lượng tương đương nhau."
 
-#: src/ui/settings.rs:795
+#: src/ui/settings.rs:895
 msgid "Keep playing similar songs when your music ends."
 msgstr "Tiếp tục phát các bài hát tương tự khi danh sách nhạc kết thúc."
 
-#: src/ui/settings.rs:799
+#: src/ui/settings.rs:899
 msgid "Play tracks without silence between them."
 msgstr "Phát các bài hát liên tiếp không có khoảng lặng ở giữa."
 
-#: src/ui/settings.rs:806
+#: src/ui/settings.rs:906
 msgid ""
 "Spotifast hides to the system tray. Quit from the tray menu or with Ctrl+Q."
 msgstr ""
 "Spotifast thu gọn xuống khay hệ thống. Thoát từ menu khay hệ thống hoặc bằng "
 "Ctrl+Q."
 
-#: src/ui/settings.rs:811
+#: src/ui/settings.rs:911
 msgid ""
 "Spotifast hides to the menu bar. Quit from its menu-bar icon or with Cmd+Q."
 msgstr ""
 "Spotifast thu gọn lên thanh menu. Thoát từ biểu tượng trên thanh menu hoặc "
 "bằng Cmd+Q."
 
-#: src/ui/settings.rs:817
+#: src/ui/settings.rs:917
 msgid "Output buffer"
 msgstr "Bộ đệm đầu ra"
 
-#: src/ui/settings.rs:820
+#: src/ui/settings.rs:920
 msgid ""
 "More buffering can prevent clicks on busy computers. Less buffering makes "
 "controls respond sooner."
@@ -1629,27 +1680,23 @@ msgstr ""
 "Bộ đệm lớn hơn giúp tránh tiếng lách tách khi máy bận. Bộ đệm nhỏ hơn giúp "
 "điều khiển phản hồi nhanh hơn."
 
-#: src/ui/settings.rs:826
+#: src/ui/settings.rs:926
 msgid "Save downloaded audio for later playback."
 msgstr "Lưu âm thanh đã tải về để phát lại sau."
 
-#: src/ui/settings.rs:829
+#: src/ui/settings.rs:929
 msgid "Playback settings applied"
 msgstr "Đã áp dụng cài đặt phát nhạc"
 
-#: src/ui/settings.rs:831 src/ui/settings.rs:1078
+#: src/ui/settings.rs:931 src/ui/settings.rs:1177
 msgid "MacBook notch widget"
 msgstr "Tiện ích tai thỏ MacBook"
 
-#: src/ui/settings.rs:834
+#: src/ui/settings.rs:934
 msgid "Show interactive Now Playing widget when hovering over the notch."
 msgstr "Hiện tiện ích Đang phát tương tác khi di chuột qua phần tai thỏ."
 
-#: src/ui/settings.rs:838
-msgid "Local files"
-msgstr "Tệp cục bộ"
-
-#: src/ui/settings.rs:843
+#: src/ui/settings.rs:942
 msgid ""
 "When off, Spotifast lives in the menu bar and leaves Cmd+Tab. Open it from "
 "its menu-bar icon."
@@ -1657,162 +1704,154 @@ msgstr ""
 "Khi tắt, Spotifast nằm trên thanh menu và ẩn khỏi Cmd+Tab. Mở lại từ biểu "
 "tượng trên thanh menu."
 
-#: src/ui/settings.rs:849
+#: src/ui/settings.rs:948
 msgid "Tray icon"
 msgstr "Biểu tượng khay hệ thống"
 
-#: src/ui/settings.rs:850
+#: src/ui/settings.rs:949
 msgid "White or black can match your panel or taskbar."
 msgstr "Màu trắng hoặc đen để phù hợp với thanh panel hoặc thanh tác vụ."
 
-#: src/ui/settings.rs:871
+#: src/ui/settings.rs:970
 msgid "Reconnect"
 msgstr "Kết nối lại"
 
-#: src/ui/settings.rs:903
+#: src/ui/settings.rs:1002
 msgid "Normal · 96 kbps"
 msgstr "Thường · 96 kbps"
 
-#: src/ui/settings.rs:904
+#: src/ui/settings.rs:1003
 msgid "High · 160 kbps"
 msgstr "Cao · 160 kbps"
 
-#: src/ui/settings.rs:905
+#: src/ui/settings.rs:1004
 msgid "Very high · 320 kbps"
 msgstr "Rất cao · 320 kbps"
 
-#: src/ui/settings.rs:1010
+#: src/ui/settings.rs:1109
 msgctxt "tray icon"
 msgid "Colour"
 msgstr "Màu sắc"
 
-#: src/ui/settings.rs:1011
+#: src/ui/settings.rs:1110
 msgctxt "tray icon"
 msgid "White"
 msgstr "Trắng"
 
-#: src/ui/settings.rs:1012
+#: src/ui/settings.rs:1111
 msgctxt "tray icon"
 msgid "Black"
 msgstr "Đen"
 
-#: src/ui/settings.rs:1103
-msgid "Choose folder"
-msgstr "Chọn thư mục"
-
-#: src/ui/settings.rs:1104 src/ui/dialogs.rs:108
-msgid "Remove"
-msgstr "Xóa"
-
-#: src/ui/settings.rs:1194
+#: src/ui/settings.rs:1247
 msgid "Playback settings applied."
 msgstr "Đã áp dụng cài đặt phát nhạc."
 
-#: src/ui/settings.rs:1201
+#: src/ui/settings.rs:1256
 msgid "Appearance"
 msgstr "Giao diện"
 
-#: src/ui/settings.rs:1202
+#: src/ui/settings.rs:1257
 msgid "Theme"
 msgstr "Chủ đề"
 
-#: src/ui/settings.rs:1203
+#: src/ui/settings.rs:1258
 msgid "How to make a theme"
 msgstr "Cách tạo chủ đề"
 
-#: src/ui/settings.rs:1204
+#: src/ui/settings.rs:1259
 msgid "Open themes folder"
 msgstr "Mở thư mục chủ đề"
 
-#: src/ui/settings.rs:1205
+#: src/ui/settings.rs:1260
 msgid "Colour from album art"
 msgstr "Lấy màu từ ảnh bìa album"
 
-#: src/ui/settings.rs:1206
+#: src/ui/settings.rs:1261
 msgid "Compact library sidebar"
 msgstr "Thanh bên thư viện thu gọn"
 
-#: src/ui/settings.rs:1207
+#: src/ui/settings.rs:1262
 msgid "Compact track list"
 msgstr "Danh sách bài hát thu gọn"
 
-#: src/ui/settings.rs:1208
+#: src/ui/settings.rs:1263
 msgid "Middle-click autoscroll"
 msgstr "Nhấp chuột giữa để tự động cuộn"
 
-#: src/ui/settings.rs:1209
+#: src/ui/settings.rs:1264
 msgid "Custom title bar"
 msgstr "Thanh tiêu đề tùy chỉnh"
 
-#: src/ui/settings.rs:1211
+#: src/ui/settings.rs:1266
 msgid "Player bar visualizer"
 msgstr "Hiệu ứng sóng nhạc trên thanh phát"
 
-#: src/ui/settings.rs:1212
+#: src/ui/settings.rs:1267
 msgid "Click player bar to change visualizer"
 msgstr "Nhấp vào thanh phát để đổi hiệu ứng sóng nhạc"
 
-#: src/ui/settings.rs:1221
+#: src/ui/settings.rs:1276
 msgid "Light mode theme"
 msgstr "Chủ đề chế độ sáng"
 
-#: src/ui/settings.rs:1224
+#: src/ui/settings.rs:1279
 msgid ""
 "Used while your computer is in light mode. Only light themes are listed."
 msgstr "Dùng khi máy tính ở chế độ sáng. Chỉ liệt kê các chủ đề sáng."
 
-#: src/ui/settings.rs:1228
+#: src/ui/settings.rs:1283
 msgid "Dark mode theme"
 msgstr "Chủ đề chế độ tối"
 
-#: src/ui/settings.rs:1231
+#: src/ui/settings.rs:1286
 msgid "Used while your computer is in dark mode. Only dark themes are listed."
 msgstr "Dùng khi máy tính ở chế độ tối. Chỉ liệt kê các chủ đề tối."
 
-#: src/ui/settings.rs:1248
+#: src/ui/settings.rs:1303
 msgid "Follow system uses your Omarchy colours."
 msgstr "Theo hệ thống sẽ dùng bảng màu Omarchy của bạn."
 
-#: src/ui/settings.rs:1252
+#: src/ui/settings.rs:1307
 msgid "Follow system uses your desktop's light or dark appearance."
 msgstr "Theo hệ thống sẽ dùng giao diện sáng hoặc tối của màn hình nền."
 
-#: src/ui/settings.rs:1257 src/ui/settings.rs:2806
+#: src/ui/settings.rs:1312 src/ui/settings.rs:2861
 msgid "Language"
 msgstr "Ngôn ngữ"
 
-#: src/ui/settings.rs:1260
+#: src/ui/settings.rs:1315
 msgid ""
 "System follows your computer's language. Untranslated text stays in English."
 msgstr ""
 "Hệ thống theo ngôn ngữ trên máy tính của bạn. Phần chưa dịch sẽ giữ tiếng "
 "Anh."
 
-#: src/ui/settings.rs:1267
+#: src/ui/settings.rs:1322
 msgid "Use the current cover's colour on pages and the player bar."
 msgstr "Dùng màu của ảnh bìa hiện tại cho các trang và thanh phát nhạc."
 
-#: src/ui/settings.rs:1272
+#: src/ui/settings.rs:1327
 msgid "Show names without covers in the sidebar."
 msgstr "Hiện tên mà không hiện ảnh bìa ở thanh bên."
 
-#: src/ui/settings.rs:1276
+#: src/ui/settings.rs:1331
 msgid "Show each track on one line without a cover."
 msgstr "Hiện mỗi bài hát trên một dòng không kèm ảnh bìa."
 
-#: src/ui/settings.rs:1279
+#: src/ui/settings.rs:1334
 msgid "Interface zoom"
 msgstr "Thu phóng giao diện"
 
-#: src/ui/settings.rs:1283
+#: src/ui/settings.rs:1338
 msgid "Ctrl+Plus and Ctrl+Minus work anywhere; Ctrl+0 resets."
 msgstr "Ctrl+Plus và Ctrl+Minus hoạt động ở mọi nơi; Ctrl+0 để đặt lại."
 
-#: src/ui/settings.rs:1287
+#: src/ui/settings.rs:1342
 msgid "Cmd+Plus and Cmd+Minus work anywhere; Cmd+0 resets."
 msgstr "Cmd+Plus và Cmd+Minus hoạt động ở mọi nơi; Cmd+0 để đặt lại."
 
-#: src/ui/settings.rs:1296
+#: src/ui/settings.rs:1351
 msgid ""
 "Middle-click a list, then move the pointer to scroll it. Off by default, "
 "because a middle click usually pastes on Linux."
@@ -1820,30 +1859,30 @@ msgstr ""
 "Nhấp chuột giữa vào danh sách rồi di chuyển con trỏ để cuộn. Mặc định tắt vì "
 "nhấp chuột giữa thường dùng để dán trên Linux."
 
-#: src/ui/settings.rs:1304
+#: src/ui/settings.rs:1359
 msgid ""
 "Draw Spotifast's own title bar and window buttons instead of the desktop's."
 msgstr ""
 "Vẽ thanh tiêu đề và nút cửa sổ riêng của Spotifast thay vì dùng của hệ thống."
 
-#: src/ui/settings.rs:1312
+#: src/ui/settings.rs:1367
 msgid ""
 "Show the song moving behind the player bar's controls while it plays here."
 msgstr ""
 "Hiện hiệu ứng chuyển động theo nhạc phía sau các nút điều khiển trên thanh "
 "phát khi phát tại đây."
 
-#: src/ui/settings.rs:1317
+#: src/ui/settings.rs:1372
 msgid "Allow clicks on empty player bar space to cycle the visualizer."
 msgstr ""
 "Cho phép nhấp vào vùng trống trên thanh phát để chuyển đổi hiệu ứng sóng "
 "nhạc."
 
-#: src/ui/settings.rs:1320 src/ui/settings.rs:2114
+#: src/ui/settings.rs:1375 src/ui/settings.rs:2169
 msgid "Frame rate"
 msgstr "Tốc độ khung hình"
 
-#: src/ui/settings.rs:1323
+#: src/ui/settings.rs:1378
 msgid ""
 "How often the player bar and mini player visualizers draw. Lower rates use "
 "fewer resources. MilkDrop has its own."
@@ -1851,32 +1890,32 @@ msgstr ""
 "Tần suất vẽ hiệu ứng sóng nhạc trên thanh phát và trình phát mini. Tốc độ "
 "thấp hơn dùng ít tài nguyên hơn. MilkDrop có cài đặt riêng."
 
-#: src/ui/settings.rs:1476
+#: src/ui/settings.rs:1531
 msgid "Spectrum"
 msgstr "Phổ tần"
 
-#: src/ui/settings.rs:1477
+#: src/ui/settings.rs:1532
 msgid "Waveform"
 msgstr "Dạng sóng"
 
-#: src/ui/settings.rs:1672
+#: src/ui/settings.rs:1727
 msgid "Proxy"
 msgstr "Proxy"
 
-#: src/ui/settings.rs:1674
+#: src/ui/settings.rs:1729
 msgid "Mode, host, port, username and password"
 msgstr "Chế độ, máy chủ, cổng, tên người dùng và mật khẩu"
 
-#: src/ui/settings.rs:1677
+#: src/ui/settings.rs:1732
 msgid "Off, System, HTTP or SOCKS5 proxy for network requests."
 msgstr "Tắt, Hệ thống, HTTP hoặc SOCKS5 proxy cho các yêu cầu mạng."
 
-#: src/ui/settings.rs:1687
+#: src/ui/settings.rs:1742
 msgctxt "proxy"
 msgid "Mode"
 msgstr "Chế độ"
 
-#: src/ui/settings.rs:1690
+#: src/ui/settings.rs:1745
 msgid ""
 "Off ignores environment variables. System uses them, and the OS proxy on "
 "macOS and Windows."
@@ -1884,47 +1923,47 @@ msgstr ""
 "Tắt sẽ bỏ qua các biến môi trường. Hệ thống sẽ dùng biến môi trường và proxy "
 "của hệ điều hành trên macOS và Windows."
 
-#: src/ui/settings.rs:1742 src/ui/login.rs:609
+#: src/ui/settings.rs:1797 src/ui/login.rs:609
 msgid "Apply settings"
 msgstr "Áp dụng cài đặt"
 
-#: src/ui/settings.rs:1754
+#: src/ui/settings.rs:1809
 msgid "Not using a proxy."
 msgstr "Không sử dụng proxy."
 
-#: src/ui/settings.rs:1755
+#: src/ui/settings.rs:1810
 msgid "Using the system proxy."
 msgstr "Đang sử dụng proxy hệ thống."
 
-#: src/ui/settings.rs:1767 src/ui/keys.rs:409
+#: src/ui/settings.rs:1822 src/ui/keys.rs:409
 msgid "Mini player"
 msgstr "Trình phát mini"
 
-#: src/ui/settings.rs:1768 src/ui/winamp/mod.rs:874 src/ui/winamp/mod.rs:1022
+#: src/ui/settings.rs:1823 src/ui/winamp/mod.rs:874 src/ui/winamp/mod.rs:1022
 msgid "Always on top"
 msgstr "Luôn hiển thị trên cùng"
 
-#: src/ui/settings.rs:1769
+#: src/ui/settings.rs:1824
 msgid "Show the mini player in taskbar"
 msgstr "Hiện trình phát mini trên thanh tác vụ"
 
-#: src/ui/settings.rs:1770
+#: src/ui/settings.rs:1825
 msgid "Random skin"
 msgstr "Giao diện ngẫu nhiên"
 
-#: src/ui/settings.rs:1771
+#: src/ui/settings.rs:1826
 msgid "Winamp"
 msgstr "Winamp"
 
-#: src/ui/settings.rs:1772
+#: src/ui/settings.rs:1827
 msgid "Windows Media Player"
 msgstr "Windows Media Player"
 
-#: src/ui/settings.rs:1784
+#: src/ui/settings.rs:1839
 msgid "Show the mini player"
 msgstr "Hiện trình phát mini"
 
-#: src/ui/settings.rs:1788
+#: src/ui/settings.rs:1843
 msgid ""
 "Use a Winamp or Windows Media Player skin. Press Ctrl+M to return. Drop a "
 "skin on either window to add it."
@@ -1932,7 +1971,7 @@ msgstr ""
 "Dùng giao diện Winamp hoặc Windows Media Player. Nhấn Ctrl+M để quay lại. "
 "Kéo thả tệp giao diện vào cửa sổ bất kỳ để thêm."
 
-#: src/ui/settings.rs:1792
+#: src/ui/settings.rs:1847
 msgid ""
 "Use a Winamp or Windows Media Player skin. Press Cmd+Shift+M to return. Drop "
 "a skin on either window to add it."
@@ -1940,11 +1979,11 @@ msgstr ""
 "Dùng giao diện Winamp hoặc Windows Media Player. Nhấn Cmd+Shift+M để quay "
 "lại. Kéo thả tệp giao diện vào cửa sổ bất kỳ để thêm."
 
-#: src/ui/settings.rs:1803 src/ui/settings.rs:1890
+#: src/ui/settings.rs:1858 src/ui/settings.rs:1945
 msgid "Classic .wsz skins. Find more at the Winamp Skin Museum."
 msgstr "Giao diện .wsz cổ điển. Tìm thêm tại Winamp Skin Museum."
 
-#: src/ui/settings.rs:1814 src/ui/settings.rs:1943
+#: src/ui/settings.rs:1869 src/ui/settings.rs:1998
 msgid ""
 "Windows Media Player .wmz skins. Find more in the Internet Archive's "
 "collection."
@@ -1952,27 +1991,27 @@ msgstr ""
 "Giao diện .wmz của Windows Media Player. Tìm thêm trong bộ sưu tập của "
 "Internet Archive."
 
-#: src/ui/settings.rs:1821
+#: src/ui/settings.rs:1876
 msgid "Pick another skin each time the mini player opens."
 msgstr "Chọn ngẫu nhiên một giao diện khác mỗi khi mở trình phát mini."
 
-#: src/ui/settings.rs:1824 src/ui/winamp/mod.rs:861
+#: src/ui/settings.rs:1879 src/ui/winamp/mod.rs:861
 msgid "Size"
 msgstr "Kích thước"
 
-#: src/ui/settings.rs:1825
+#: src/ui/settings.rs:1880
 msgid "Whole-number scaling keeps skin pixels sharp."
 msgstr "Tỉ lệ số nguyên giúp giữ các điểm ảnh của giao diện sắc nét."
 
-#: src/ui/settings.rs:1830
+#: src/ui/settings.rs:1885
 msgid "Keep the mini player above everything else."
 msgstr "Giữ trình phát mini luôn nổi trên mọi cửa sổ khác."
 
-#: src/ui/settings.rs:1836 src/ui/winamp/mod.rs:884
+#: src/ui/settings.rs:1891 src/ui/winamp/mod.rs:884
 msgid "Show in taskbar"
 msgstr "Hiện trên thanh tác vụ"
 
-#: src/ui/settings.rs:1839
+#: src/ui/settings.rs:1894
 msgid ""
 "Keep a taskbar button for the mini player. The tray icon stays available "
 "when hidden."
@@ -1980,36 +2019,36 @@ msgstr ""
 "Giữ một nút trên thanh tác vụ cho trình phát mini. Biểu tượng khay hệ thống "
 "vẫn khả dụng khi ẩn."
 
-#: src/ui/settings.rs:1844
+#: src/ui/settings.rs:1899
 msgid "Skins folder"
 msgstr "Thư mục giao diện"
 
-#: src/ui/settings.rs:1847
+#: src/ui/settings.rs:1902
 msgid "Winamp and Windows Media Player skins are both kept here."
 msgstr "Giao diện Winamp và Windows Media Player đều được lưu tại đây."
 
-#: src/ui/settings.rs:1855
+#: src/ui/settings.rs:1910
 msgid "Switch to it"
 msgstr "Chuyển sang"
 
-#: src/ui/settings.rs:1899
+#: src/ui/settings.rs:1954
 msgid "Skin Museum"
 msgstr "Skin Museum"
 
-#: src/ui/settings.rs:1951
+#: src/ui/settings.rs:2006
 msgid "Windows Media Player Skins Collection"
 msgstr "Bộ sưu tập giao diện Windows Media Player"
 
-#: src/ui/settings.rs:1974
+#: src/ui/settings.rs:2029
 #, rust-format
 msgid "Installed skins are in {folder}. None of this kind yet."
 msgstr "Các giao diện đã cài nằm trong {folder}. Chưa có giao diện loại này."
 
-#: src/ui/settings.rs:2063
+#: src/ui/settings.rs:2118
 msgid "MilkDrop window"
 msgstr "Cửa sổ MilkDrop"
 
-#: src/ui/settings.rs:2071
+#: src/ui/settings.rs:2126
 msgid ""
 "A projectM visualiser for local playback. Open it here, from the top bar, "
 "with Ctrl+Shift+K, or from the mini player's V menu. Press ? or F1 for its "
@@ -2019,7 +2058,7 @@ msgstr ""
 "trên cùng, bằng Ctrl+Shift+K, hoặc từ menu V của trình phát mini. Nhấn ? "
 "hoặc F1 để xem phím tắt."
 
-#: src/ui/settings.rs:2075
+#: src/ui/settings.rs:2130
 msgid ""
 "A projectM visualiser for local playback. Open it here, from the top bar, "
 "with Cmd+Shift+K, or from the mini player's V menu. Press ? or F1 for its "
@@ -2029,12 +2068,12 @@ msgstr ""
 "trên cùng, bằng Cmd+Shift+K, hoặc từ menu V của trình phát mini. Nhấn ? hoặc "
 "F1 để xem phím tắt."
 
-#: src/ui/settings.rs:2081 src/ui/settings.rs:2260
+#: src/ui/settings.rs:2136 src/ui/settings.rs:2315
 msgid "Presets"
 msgstr "Mẫu thiết lập"
 
 #. Translators: {folder} is the path of the MilkDrop presets folder.
-#: src/ui/settings.rs:2086
+#: src/ui/settings.rs:2141
 #, rust-format
 msgid ""
 "None yet in {folder}. Add .milk files here. Spotifast downloads presets when "
@@ -2044,7 +2083,7 @@ msgstr ""
 "mẫu thiết lập khi mở MilkDrop lần đầu với thư mục trống."
 
 #. Translators: {folder} is the path of the MilkDrop presets folder.
-#: src/ui/settings.rs:2092
+#: src/ui/settings.rs:2147
 #, rust-format
 msgid ""
 "One preset in {folder}. Add .milk files here. Spotifast downloads presets "
@@ -2054,7 +2093,7 @@ msgstr ""
 "tải mẫu thiết lập khi mở MilkDrop lần đầu với thư mục trống."
 
 #. Translators: {count} is the number of presets, {folder} the path of the MilkDrop presets folder.
-#: src/ui/settings.rs:2098
+#: src/ui/settings.rs:2153
 #, rust-format
 msgid ""
 "{count} preset in {folder}. Add .milk files here. Spotifast downloads "
@@ -2066,22 +2105,22 @@ msgstr[0] ""
 "Có {count} mẫu thiết lập trong {folder}. Hãy thêm tệp .milk vào đây. "
 "Spotifast sẽ tải mẫu thiết lập khi mở MilkDrop lần đầu với thư mục trống."
 
-#: src/ui/settings.rs:2107
+#: src/ui/settings.rs:2162
 msgid "Time per preset"
 msgstr "Thời lượng mỗi mẫu"
 
-#: src/ui/settings.rs:2110
+#: src/ui/settings.rs:2165
 msgid "How long each preset plays before the next fades in."
 msgstr "Thời gian phát mỗi mẫu trước khi chuyển mờ sang mẫu tiếp theo."
 
-#: src/ui/settings.rs:2118
+#: src/ui/settings.rs:2173
 msgid "Lower rates use fewer resources. Uncapped draws as fast as possible."
 msgstr ""
 "Tốc độ thấp hơn dùng ít tài nguyên hơn. Không giới hạn sẽ vẽ nhanh nhất có "
 "thể."
 
 #. Translators: {hz} is the screen's refresh rate in hertz.
-#: src/ui/settings.rs:2123
+#: src/ui/settings.rs:2178
 #, rust-format
 msgid ""
 "Your screen refreshes at {hz} Hz. Higher rates do not add visible frames. "
@@ -2090,50 +2129,50 @@ msgstr ""
 "Màn hình của bạn làm tươi ở mức {hz} Hz. Tốc độ cao hơn không tạo thêm khung "
 "hình hiển thị được. Không giới hạn sẽ vẽ nhanh nhất có thể."
 
-#: src/ui/settings.rs:2130
+#: src/ui/settings.rs:2185
 msgid "Resolution"
 msgstr "Độ phân giải"
 
-#: src/ui/settings.rs:2133
+#: src/ui/settings.rs:2188
 msgid "Half and Quarter use fewer resources and scale the image back up."
 msgstr ""
 "Một nửa và Một phần tư dùng ít tài nguyên hơn rồi phóng to hình ảnh lại."
 
 #. Translators: search keywords for the MilkDrop preset download buttons.
-#: src/ui/settings.rs:2140
+#: src/ui/settings.rs:2195
 msgid "Get presets"
 msgstr "Tải mẫu thiết lập"
 
-#: src/ui/settings.rs:2178
+#: src/ui/settings.rs:2233
 msgid "Fetching..."
 msgstr "Đang tải..."
 
 #. Translators: {pack} is the name of a MilkDrop preset pack.
-#: src/ui/settings.rs:2181
+#: src/ui/settings.rs:2236
 #, rust-format
 msgid "Get {pack}"
 msgstr "Tải {pack}"
 
-#: src/ui/settings.rs:2232
+#: src/ui/settings.rs:2287
 msgctxt "resolution"
 msgid "Full"
 msgstr "Đầy đủ"
 
-#: src/ui/settings.rs:2233
+#: src/ui/settings.rs:2288
 msgctxt "resolution"
 msgid "Half"
 msgstr "Một nửa"
 
-#: src/ui/settings.rs:2234
+#: src/ui/settings.rs:2289
 msgctxt "resolution"
 msgid "Quarter"
 msgstr "Một phần tư"
 
-#: src/ui/settings.rs:2248
+#: src/ui/settings.rs:2303
 msgid "Equalizer"
 msgstr "Bộ chỉnh âm"
 
-#: src/ui/settings.rs:2254
+#: src/ui/settings.rs:2309
 msgid ""
 "A ten-band equalizer for playback on this computer. It does not affect other "
 "devices."
@@ -2142,98 +2181,98 @@ msgstr ""
 "đến các thiết bị khác."
 
 #. Translators: a search keyword for the equalizer's preamplifier slider.
-#: src/ui/settings.rs:2262
+#: src/ui/settings.rs:2317
 msgid "Preamp"
 msgstr "Tiền khuếch đại"
 
 #. Translators: a search keyword for the equalizer's frequency band sliders.
-#: src/ui/settings.rs:2264
+#: src/ui/settings.rs:2319
 msgid "Bands"
 msgstr "Băng tần"
 
 #. Translators: short label under the equalizer's preamplifier slider.
-#: src/ui/settings.rs:2346
+#: src/ui/settings.rs:2401
 msgctxt "equalizer"
 msgid "Pre"
 msgstr "Pre"
 
-#: src/ui/settings.rs:2363
+#: src/ui/settings.rs:2418
 msgid "Storage"
 msgstr "Lưu trữ"
 
-#: src/ui/settings.rs:2366
+#: src/ui/settings.rs:2421
 msgid "Artwork cache"
 msgstr "Bộ nhớ đệm ảnh bìa"
 
 #. Translators: {folder} is the path of a cache folder.
-#: src/ui/settings.rs:2368 src/ui/settings.rs:2374
+#: src/ui/settings.rs:2423 src/ui/settings.rs:2429
 #, rust-format
 msgid "Stored in {folder}"
 msgstr "Lưu tại {folder}"
 
-#: src/ui/settings.rs:2381
+#: src/ui/settings.rs:2436
 msgid "Play history"
 msgstr "Lịch sử phát"
 
 #. Translators: {file} is the path of the play history file.
-#: src/ui/settings.rs:2385
+#: src/ui/settings.rs:2440
 #, rust-format
 msgid "Tracks played here are stored in {file}. This file is never uploaded."
 msgstr ""
 "Các bài hát đã phát tại đây được lưu trong {file}. Tệp này không bao giờ "
 "được tải lên."
 
-#: src/ui/settings.rs:2390
+#: src/ui/settings.rs:2445
 msgid "Sign-in"
 msgstr "Đăng nhập"
 
-#: src/ui/settings.rs:2393
+#: src/ui/settings.rs:2448
 msgid "Sign-ins are saved in the system credential store when available."
 msgstr ""
 "Thông tin đăng nhập được lưu trong trình quản lý xác thực của hệ thống khi "
 "khả dụng."
 
-#: src/ui/settings.rs:2402 src/ui/settings.rs:2510
+#: src/ui/settings.rs:2457 src/ui/settings.rs:2565
 msgid "Checking…"
 msgstr "Đang kiểm tra…"
 
-#: src/ui/settings.rs:2404 src/ui/collection.rs:1336 src/ui/collection.rs:1368
+#: src/ui/settings.rs:2459 src/ui/collection.rs:1374 src/ui/collection.rs:1406
 msgid "Unavailable"
 msgstr "Không khả dụng"
 
-#: src/ui/settings.rs:2414
+#: src/ui/settings.rs:2469
 msgid "Clear artwork"
 msgstr "Xóa ảnh bìa"
 
-#: src/ui/settings.rs:2424
+#: src/ui/settings.rs:2479
 msgid "Clearing…"
 msgstr "Đang xóa…"
 
-#: src/ui/settings.rs:2426
+#: src/ui/settings.rs:2481
 msgid "Clear audio"
 msgstr "Xóa âm thanh"
 
-#: src/ui/settings.rs:2443
+#: src/ui/settings.rs:2498
 msgid "Clear history"
 msgstr "Xóa lịch sử"
 
-#: src/ui/settings.rs:2455
+#: src/ui/settings.rs:2510
 msgid "Updates"
 msgstr "Cập nhật"
 
-#: src/ui/settings.rs:2456
+#: src/ui/settings.rs:2511
 msgid "Automatic update checks"
 msgstr "Tự động kiểm tra cập nhật"
 
-#: src/ui/settings.rs:2457
+#: src/ui/settings.rs:2512
 msgid "Update automatically"
 msgstr "Tự động cập nhật"
 
-#: src/ui/settings.rs:2463
+#: src/ui/settings.rs:2518
 msgid "Checks GitHub once a day. No personal data is sent."
 msgstr "Kiểm tra GitHub mỗi ngày một lần. Không gửi dữ liệu cá nhân."
 
-#: src/ui/settings.rs:2470
+#: src/ui/settings.rs:2525
 msgid ""
 "Downloads new releases in the background and installs them the next time "
 "Spotifast starts."
@@ -2241,67 +2280,67 @@ msgstr ""
 "Tải bản phát hành mới ở chế độ nền và cài đặt vào lần khởi động Spotifast "
 "tiếp theo."
 
-#: src/ui/settings.rs:2504 src/ui/show.rs:42
+#: src/ui/settings.rs:2559 src/ui/show.rs:42
 msgid "About"
 msgstr "Giới thiệu"
 
-#: src/ui/settings.rs:2507
+#: src/ui/settings.rs:2562
 msgid ""
 "Built with Rust, egui, fastframe, and librespot. Not affiliated with Spotify."
 msgstr ""
 "Được xây dựng bằng Rust, egui, fastframe và librespot. Không liên kết với "
 "Spotify."
 
-#: src/ui/settings.rs:2509
+#: src/ui/settings.rs:2564
 msgid "Check for updates"
 msgstr "Kiểm tra cập nhật"
 
-#: src/ui/settings.rs:2511 src/ui/dialogs.rs:180 src/ui/keys.rs:441
-#: src/ui/topbar.rs:607
+#: src/ui/settings.rs:2566 src/ui/dialogs.rs:180 src/ui/keys.rs:441
+#: src/ui/topbar.rs:608
 msgid "Keyboard shortcuts"
 msgstr "Phím tắt"
 
-#: src/ui/settings.rs:2512 src/ui/update.rs:67
+#: src/ui/settings.rs:2567 src/ui/update.rs:67
 msgid "Release notes"
 msgstr "Ghi chú phát hành"
 
-#: src/ui/settings.rs:2513
+#: src/ui/settings.rs:2568
 msgid "Source code"
 msgstr "Mã nguồn"
 
 #. Translators: {query} is the text typed into the settings search field.
-#: src/ui/settings.rs:2603
+#: src/ui/settings.rs:2658
 #, rust-format
 msgid "No settings for “{query}”"
 msgstr "Không có cài đặt nào cho “{query}”"
 
-#: src/ui/settings.rs:2604
+#: src/ui/settings.rs:2659
 msgid "Try fewer words, or check the spelling."
 msgstr "Thử dùng ít từ hơn hoặc kiểm tra chính tả."
 
-#: src/ui/settings.rs:2625
+#: src/ui/settings.rs:2680
 msgctxt "start with your computer"
 msgid "Off"
 msgstr "Tắt"
 
-#: src/ui/settings.rs:2626
+#: src/ui/settings.rs:2681
 msgid "With the window"
 msgstr "Cùng với cửa sổ"
 
-#: src/ui/settings.rs:2630
+#: src/ui/settings.rs:2685
 msgid "In the menu bar"
 msgstr "Trên thanh menu"
 
-#: src/ui/settings.rs:2632
+#: src/ui/settings.rs:2687
 msgid "In the tray"
 msgstr "Trong khay hệ thống"
 
-#: src/ui/settings.rs:2651
+#: src/ui/settings.rs:2706
 msgid "Allow Spotifast in System Settings, General, Login Items."
 msgstr ""
 "Cho phép Spotifast trong Cài đặt hệ thống, Cài đặt chung, Mục đăng nhập."
 
-#: src/ui/settings.rs:2657
+#: src/ui/settings.rs:2712
 msgid ""
 "Starting in the menu bar needs Keep music playing when the window closes. "
 "Until then, the window opens."
@@ -2309,7 +2348,7 @@ msgstr ""
 "Khởi động trên thanh menu cần bật Tiếp tục phát nhạc khi đóng cửa sổ. Nếu "
 "chưa bật, cửa sổ sẽ mở ra."
 
-#: src/ui/settings.rs:2662
+#: src/ui/settings.rs:2717
 msgid ""
 "Starting in the tray needs Keep music playing when the window closes. Until "
 "then, the window opens."
@@ -2317,18 +2356,36 @@ msgstr ""
 "Khởi động trong khay hệ thống cần bật Tiếp tục phát nhạc khi đóng cửa sổ. "
 "Nếu chưa bật, cửa sổ sẽ mở ra."
 
-#: src/ui/settings.rs:2668
+#: src/ui/settings.rs:2723
 msgid "Open Spotifast when you log in, with its window or in the menu bar."
 msgstr "Mở Spotifast khi bạn đăng nhập, cùng cửa sổ hoặc trên thanh menu."
 
-#: src/ui/settings.rs:2673
+#: src/ui/settings.rs:2728
 msgid "Open Spotifast when you log in, with its window or in the tray."
 msgstr "Mở Spotifast khi bạn đăng nhập, cùng cửa sổ hoặc trong khay hệ thống."
 
-#: src/ui/settings.rs:2779
+#: src/ui/settings.rs:2834
 msgctxt "language"
 msgid "System"
 msgstr "Hệ thống"
+
+#: src/ui/local_files.rs:64
+msgid "Files from your computer"
+msgstr "Tệp từ máy tính của bạn"
+
+#: src/ui/local_files.rs:150 src/app/local_files.rs:305
+msgid "No songs in your local files yet"
+msgstr "Chưa có bài hát nào trong tệp cục bộ"
+
+#: src/ui/local_files.rs:154
+msgid "Choose the folders to look in, in Settings under Library preferences."
+msgstr "Chọn các thư mục cần tìm trong Cài đặt, ở mục Tùy chọn thư viện."
+
+#: src/ui/local_files.rs:159
+msgid "Your folders hold no MP3 or FLAC files. Add another in Settings."
+msgstr ""
+"Các thư mục của bạn không có tệp MP3 hoặc FLAC. Hãy thêm thư mục khác trong "
+"Cài đặt."
 
 #: src/ui/soloist.rs:131 src/ui/dialogs.rs:65
 msgid "Not now"
@@ -2458,7 +2515,7 @@ msgstr "Phát một bài hát. Soloist thường chỉ hiển thị khi có nh�
 msgid "Open its list of devices and choose:"
 msgstr "Mở danh sách thiết bị và chọn:"
 
-#: src/ui/soloist.rs:584 src/ui/soloist.rs:900 src/ui/topbar.rs:710
+#: src/ui/soloist.rs:584 src/ui/soloist.rs:900 src/ui/topbar.rs:712
 msgid "Waiting for Spotify…"
 msgstr "Đang chờ Spotify…"
 
@@ -2727,9 +2784,22 @@ msgstr "Đĩa đơn"
 msgid "Compilation"
 msgstr "Tuyển tập"
 
-#: src/api/models.rs:298 src/model.rs:1095
+#: src/api/models.rs:298 src/model.rs:1099
 msgid "Appears On"
 msgstr "Xuất hiện trong"
+
+#: src/app/local_files.rs:352
+msgid ""
+"Soloist can't play local files. Choose Spotifast's own player in Settings"
+msgstr ""
+"Soloist không phát được tệp cục bộ. Hãy chọn trình phát của Spotifast trong "
+"Cài đặt"
+
+#: src/app/local_files.rs:357
+msgid "Local files play only on this computer. Choose it in the device list"
+msgstr ""
+"Tệp cục bộ chỉ phát trên máy tính này. Hãy chọn máy tính này trong danh sách "
+"thiết bị"
 
 #: src/milkdrop.rs:73
 msgid "Uncapped"
@@ -2741,71 +2811,71 @@ msgstr "Không giới hạn"
 msgid "{rate} fps, your screen"
 msgstr "{rate} fps, theo màn hình"
 
-#: src/model.rs:761
+#: src/model.rs:765
 msgid "Last 4 weeks"
 msgstr "4 tuần qua"
 
-#: src/model.rs:762
+#: src/model.rs:766
 msgid "Last 6 months"
 msgstr "6 tháng qua"
 
-#: src/model.rs:763
+#: src/model.rs:767
 msgid "Past year"
 msgstr "Năm qua"
 
-#: src/model.rs:772
+#: src/model.rs:776
 msgid "Calculated from your listening over approximately the last 4 weeks."
 msgstr "Tính theo lượt nghe của bạn trong khoảng 4 tuần qua."
 
-#: src/model.rs:776
+#: src/model.rs:780
 msgid "Calculated from your listening over approximately the last 6 months."
 msgstr "Tính theo lượt nghe của bạn trong khoảng 6 tháng qua."
 
-#: src/model.rs:780
+#: src/model.rs:784
 msgid "Calculated from several years of listening history."
 msgstr "Tính theo lịch sử nghe trong nhiều năm qua."
 
-#: src/model.rs:918 src/model.rs:1091
+#: src/model.rs:922 src/model.rs:1095
 msgctxt "filter"
 msgid "All"
 msgstr "Tất cả"
 
-#: src/model.rs:919 src/ui/search.rs:450
+#: src/model.rs:923 src/ui/search.rs:450
 msgid "Songs"
 msgstr "Bài hát"
 
-#: src/model.rs:924 src/ui/library.rs:32 src/ui/search.rs:295
+#: src/model.rs:928 src/ui/library.rs:32 src/ui/search.rs:295
 msgid "Episodes"
 msgstr "Tập"
 
-#: src/model.rs:1093
+#: src/model.rs:1097
 msgid "Singles & EPs"
 msgstr "Đĩa đơn & EP"
 
-#: src/model.rs:1094
+#: src/model.rs:1098
 msgid "Compilations"
 msgstr "Tuyển tập"
 
-#: src/settings.rs:172
+#: src/settings.rs:174
 msgctxt "theme"
 msgid "Dark"
 msgstr "Tối"
 
-#: src/settings.rs:173
+#: src/settings.rs:175
 msgctxt "theme"
 msgid "Light"
 msgstr "Sáng"
 
-#: src/settings.rs:174
+#: src/settings.rs:176
 msgid "Follow system"
 msgstr "Theo hệ thống"
 
-#: src/settings.rs:200
+#: src/settings.rs:202
 msgctxt "proxy"
 msgid "Off"
 msgstr "Tắt"
 
-#: src/settings.rs:201
+#: src/settings.rs:203
 msgctxt "proxy"
 msgid "System"
 msgstr "Hệ thống"
@@ -2963,51 +3033,82 @@ msgstr "Đang làm mới…"
 msgid "Refresh"
 msgstr "Làm mới"
 
-#: src/ui/collection.rs:846
+#: src/ui/collection.rs:857
 msgctxt "column heading"
 msgid "ARTIST"
 msgstr "NGHỆ SĨ"
 
-#: src/ui/collection.rs:1012
+#: src/ui/collection.rs:859
+msgctxt "column heading"
+msgid "TITLE"
+msgstr "TIÊU ĐỀ"
+
+#: src/ui/collection.rs:860
+msgctxt "column heading"
+msgid "ALBUM"
+msgstr "ALBUM"
+
+#: src/ui/collection.rs:861
+msgctxt "column heading"
+msgid "ADDED BY"
+msgstr "NGƯỜI THÊM"
+
+#: src/ui/collection.rs:862
+msgctxt "column heading"
+msgid "DATE ADDED"
+msgstr "NGÀY THÊM"
+
+#. Translators: The day a music file on this computer was last changed.
+#: src/ui/collection.rs:864
+msgctxt "column heading"
+msgid "FILE DATE"
+msgstr "NGÀY CỦA TỆP"
+
+#: src/ui/collection.rs:865
+msgctxt "column heading"
+msgid "PLAYS"
+msgstr "LƯỢT PHÁT"
+
+#: src/ui/collection.rs:1050
 msgid "Sort by duration"
 msgstr "Sắp xếp theo thời lượng"
 
-#: src/ui/collection.rs:2230
+#: src/ui/collection.rs:2270
 msgid "Nothing here yet"
 msgstr "Chưa có gì ở đây"
 
-#: src/ui/collection.rs:2231
+#: src/ui/collection.rs:2271
 msgid "Added songs appear here."
 msgstr "Các bài hát đã thêm sẽ xuất hiện tại đây."
 
 #. Translators: {number} is the disc's number on an album of several discs.
-#: src/ui/collection.rs:2560
+#: src/ui/collection.rs:2600
 #, rust-format
 msgid "Disc {number}"
 msgstr "Đĩa {number}"
 
-#: src/ui/collection.rs:3058 src/ui/home.rs:931
+#: src/ui/collection.rs:3102 src/ui/home.rs:931
 msgid "Your top songs"
 msgstr "Bài hát hàng đầu của bạn"
 
-#: src/ui/collection.rs:3676
+#: src/ui/collection.rs:3720
 msgid "Collaborative Playlist"
 msgstr "Danh sách phát cộng tác"
 
-#: src/ui/collection.rs:3681
+#: src/ui/collection.rs:3725
 msgid "Public Playlist"
 msgstr "Danh sách phát công khai"
 
-#: src/ui/collection.rs:3683
+#: src/ui/collection.rs:3727
 msgid "Private Playlist"
 msgstr "Danh sách phát riêng tư"
 
-#: src/ui/collection.rs:3789
+#: src/ui/collection.rs:3833
 msgid "Save to Your Library"
 msgstr "Lưu vào Thư viện"
 
 #. Translators: {count} is the number of people who saved a playlist.
-#: src/ui/collection.rs:4100
+#: src/ui/collection.rs:4144
 #, rust-format
 msgid "{count} save"
 msgid_plural "{count} saves"
@@ -3015,26 +3116,26 @@ msgstr[0] "{count} lượt lưu"
 
 #. Translators: {count} is a number of songs and {duration} their total
 #. length, such as "2 hr 13 min".
-#: src/ui/collection.rs:4113
+#: src/ui/collection.rs:4157
 #, rust-format
 msgid "{count} song, {duration}"
 msgid_plural "{count} songs, {duration}"
 msgstr[0] "{count} bài hát, {duration}"
 
 #. Translators: {name} is the name of someone who added songs to the playlist.
-#: src/ui/collection.rs:4183
+#: src/ui/collection.rs:4227
 #, rust-format
 msgid "with {name}"
 msgstr "cùng {name}"
 
 #. Translators: {first} and {second} are names of people who added songs.
-#: src/ui/collection.rs:4187
+#: src/ui/collection.rs:4231
 #, rust-format
 msgid "with {first} and {second}"
 msgstr "cùng {first} và {second}"
 
 #. Translators: {count} is how many other people added songs to the playlist.
-#: src/ui/collection.rs:4194
+#: src/ui/collection.rs:4238
 #, rust-format
 msgid "and {count} other"
 msgid_plural "and {count} others"
@@ -3422,7 +3523,7 @@ msgid "Show or hide the sidebar"
 msgstr "Hiện hoặc ẩn thanh bên"
 
 #. Translators: The hint in the text field of the box Ctrl+K opens.
-#: src/ui/keys.rs:382 src/ui/palette.rs:462
+#: src/ui/keys.rs:382 src/ui/palette.rs:473
 msgid "Go to a page, playlist or recent search"
 msgstr "Đi tới trang, danh sách phát hoặc tìm kiếm gần đây"
 
@@ -3653,11 +3754,11 @@ msgstr "Đánh dấu Web API, chấp nhận điều khoản và lưu lại."
 msgid "Paste the Client ID into the field and sign in."
 msgstr "Dán Client ID vào ô và đăng nhập."
 
-#: src/ui/mod.rs:460
+#: src/ui/mod.rs:468
 msgid "Spotify is being slow on the shared sign-in."
 msgstr "Spotify đang phản hồi chậm trên đăng nhập dùng chung."
 
-#: src/ui/mod.rs:463
+#: src/ui/mod.rs:471
 msgid ""
 "Spotifast no longer offers the shared sign-in, and Spotify can stop "
 "accepting it at any time. Register Spotifast and you won't have to wait."
@@ -3667,11 +3768,11 @@ msgstr ""
 
 #. Translators: a button that opens a page explaining why
 #. the banner it sits in appeared.
-#: src/ui/mod.rs:474 src/ui/mod.rs:506
+#: src/ui/mod.rs:482 src/ui/mod.rs:514
 msgid "Why?"
 msgstr "Tại sao?"
 
-#: src/ui/mod.rs:497
+#: src/ui/mod.rs:505
 msgid ""
 "Spotify refused the key that unlocks the audio. Spotifast can't fix that, "
 "but it sometimes clears up on its own. You can still play on your phone or "
@@ -3681,40 +3782,40 @@ msgstr ""
 "nhưng đôi khi nó sẽ tự hết. Bạn vẫn có thể phát trên điện thoại hoặc thiết "
 "bị Spotify khác."
 
-#: src/ui/mod.rs:502
+#: src/ui/mod.rs:510
 msgid "Play on another device"
 msgstr "Phát trên thiết bị khác"
 
-#: src/ui/mod.rs:555
+#: src/ui/mod.rs:563
 msgid "Close banner"
 msgstr "Đóng biểu ngữ"
 
-#: src/ui/mod.rs:732
+#: src/ui/mod.rs:740
 msgid "Minimize"
 msgstr "Thu nhỏ"
 
-#: src/ui/mod.rs:733
+#: src/ui/mod.rs:741
 msgid "Maximize"
 msgstr "Phóng to"
 
-#: src/ui/mod.rs:734
+#: src/ui/mod.rs:742
 msgid "Restore"
 msgstr "Khôi phục"
 
-#: src/ui/palette.rs:154
+#: src/ui/palette.rs:165
 #, rust-format
 msgid "Search Spotify for “{query}”"
 msgstr "Tìm “{query}” trên Spotify"
 
-#: src/ui/palette.rs:168
+#: src/ui/palette.rs:179
 msgid "Go to"
 msgstr "Đi tới"
 
-#: src/ui/palette.rs:169
+#: src/ui/palette.rs:180
 msgid "Your playlists"
 msgstr "Danh sách phát của bạn"
 
-#: src/ui/palette.rs:170 src/ui/search.rs:121
+#: src/ui/palette.rs:181 src/ui/search.rs:121
 msgid "Recent searches"
 msgstr "Tìm kiếm gần đây"
 
@@ -3888,81 +3989,73 @@ msgstr "Còn {duration}"
 msgid "Played"
 msgstr "Đã phát"
 
-#: src/ui/topbar.rs:310
+#: src/ui/topbar.rs:311
 msgid "Show sidebar (Ctrl+B)"
 msgstr "Hiện thanh bên (Ctrl+B)"
 
-#: src/ui/topbar.rs:311
+#: src/ui/topbar.rs:312
 msgid "Show sidebar (Cmd+B)"
 msgstr "Hiện thanh bên (Cmd+B)"
 
-#: src/ui/topbar.rs:330
+#: src/ui/topbar.rs:331
 msgid "Back"
 msgstr "Quay lại"
 
-#: src/ui/topbar.rs:341
+#: src/ui/topbar.rs:342
 msgid "Forward"
 msgstr "Tiến tới"
 
 #. Translators: {device} is the name of the device playing the music.
-#: src/ui/topbar.rs:362
+#: src/ui/topbar.rs:363
 #, rust-format
 msgid "Playing on {device}"
 msgstr "Đang phát trên {device}"
 
-#: src/ui/topbar.rs:364
+#: src/ui/topbar.rs:365
 msgid "Playing on another device"
 msgstr "Đang phát trên thiết bị khác"
 
-#: src/ui/topbar.rs:373
+#: src/ui/topbar.rs:374
 msgid "Update ready"
 msgstr "Bản cập nhật sẵn sàng"
 
-#: src/ui/topbar.rs:376 src/ui/update.rs:77
+#: src/ui/topbar.rs:377 src/ui/update.rs:77
 msgid "Downloading update…"
 msgstr "Đang tải bản cập nhật…"
 
 #. Translators: {version} is a version number such as 1.2.0.
-#: src/ui/topbar.rs:380
+#: src/ui/topbar.rs:381
 #, rust-format
 msgid "Update to {version}"
 msgstr "Cập nhật lên {version}"
 
-#: src/ui/topbar.rs:474
+#: src/ui/topbar.rs:475
 msgid "What do you want to play?"
 msgstr "Bạn muốn phát gì?"
 
-#: src/ui/topbar.rs:649
+#: src/ui/topbar.rs:650
 msgid ""
 "Spotifast is offline. Reconnecting automatically when connection returns."
 msgstr "Spotifast đang ngoại tuyến. Sẽ tự động kết nối lại khi có mạng."
 
-#: src/ui/topbar.rs:679
+#: src/ui/topbar.rs:680
 msgid "MilkDrop visualiser (Ctrl+Shift+K)"
 msgstr "Hiệu ứng MilkDrop (Ctrl+Shift+K)"
 
-#: src/ui/topbar.rs:680
+#: src/ui/topbar.rs:681
 msgid "MilkDrop visualiser (Cmd+Shift+K)"
 msgstr "Hiệu ứng MilkDrop (Cmd+Shift+K)"
 
-#: src/ui/topbar.rs:695
-msgid "Mini player (Ctrl+M)"
-msgstr "Trình phát thu gọn (Ctrl+M)"
-
-#: src/ui/topbar.rs:696
-msgid "Mini player (Cmd+Shift+M)"
-msgstr "Trình phát thu gọn (Cmd+Shift+M)"
-
-#: src/ui/topbar.rs:708
+#: src/ui/topbar.rs:710
 msgid "Updating your library…"
 msgstr "Đang cập nhật thư viện của bạn…"
 
-#: src/ui/topbar.rs:709
+#: src/ui/topbar.rs:711
 msgid "Checking for updates…"
 msgstr "Đang kiểm tra bản cập nhật…"
 
 #. Translators: {version} is a version number such as 1.2.0.
-#: src/ui/topbar.rs:737
+#: src/ui/topbar.rs:739
 #, rust-format
 msgid "Version {version} is available."
 msgstr "Đã có phiên bản {version}."

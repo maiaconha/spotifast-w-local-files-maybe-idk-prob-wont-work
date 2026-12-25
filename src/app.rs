@@ -17,6 +17,7 @@ use crate::backend::{
     PLAYLIST_PAGE_SIZE, PlaylistCacheRows, RecentsFor, RemoteAction, Waker,
 };
 use crate::i18n::{Locale, gettext, ngettext};
+use crate::local_files::{LOCAL_FILES_URI, LOCAL_URI_PREFIX, LocalFiles, is_local};
 use crate::model::QueueTab;
 use crate::model::*;
 use crate::paths::AppDirs;
@@ -1178,8 +1179,15 @@ pub struct App {
     intent_track: Option<TrackIntent>,
     /// The row the current song was started from, while it still plays.
     played_row: Option<PlayedRow>,
-    /// The songs found in the local files folder; `None` until it is read.
-    pub local_files: Option<(std::path::PathBuf, std::sync::Arc<LocalFiles>)>,
+    /// The songs found in the local files folders; `None` until any are.
+    pub local_files: Option<std::sync::Arc<LocalFiles>>,
+    /// What this computer's player has read of them.
+    player_local_files: std::sync::Arc<LocalFiles>,
+    /// The player starts again to read new local files; plays wait for it.
+    player_reloading: bool,
+    pub local_scan: local_files::LocalScan,
+    /// The folders Settings offers for local files before any is added.
+    pub standard_folders: crate::local_files::StandardFolders,
     /// Requested shuffle mode, applied to every context until changed.
     shuffle_wanted: bool,
     /// The repeat mode saved by the last run, which the first local load
@@ -1941,6 +1949,10 @@ impl App {
             intent_track: None,
             played_row: None,
             local_files: None,
+            player_local_files: std::sync::Arc::default(),
+            player_reloading: false,
+            local_scan: local_files::LocalScan::default(),
+            standard_folders: crate::local_files::StandardFolders::default(),
             shuffle_wanted: session.shuffle_on,
             repeat_wanted: RepeatMode::from_api(&session.repeat),
             shuffle_set_at: None,
@@ -2030,9 +2042,8 @@ impl App {
             pixels_per_point: 1.0,
         };
         app.local.volume = app.settings.volume;
-        if let Some(folder) = app.settings.local_files_folder() {
-            app.backend.send(Command::ScanLocalFiles(folder));
-        }
+        app.find_standard_folders();
+        app.start_local_files();
         // What was played here is on disk and needs nothing from the
         // network, so the tab has rows before Spotify has answered.
         app.rebuild_recents();
@@ -2743,11 +2754,14 @@ impl App {
             .items
             .get(position.checked_sub(items.base_offset)? as usize)?;
         let item = row.playable()?;
-        (!row.is_local
-            && !item.uri().is_empty()
-            && !matches!(item, PlayableItem::Track(track)
-                if track.is_local || track.is_playable == Some(false)))
-        .then(|| item.uri().to_string())
+        self.starts_here(item).then(|| item.uri().to_string())
+    }
+
+    /// Whether the player in use can start at `item`: only this computer's
+    /// plays a local file, and only one it finds.
+    fn starts_here(&self, item: &PlayableItem) -> bool {
+        crate::ui::widgets::row_playable(item)
+            || (self.local_file(item.uri()).is_some() && self.target() == Target::Local)
     }
 
     /// Shows a user-requested track until the responsible playback surface
@@ -3227,8 +3241,14 @@ impl App {
                 .unwrap_or_default(),
             album_id: track.album.as_ref().map(|album| album.id.clone()),
             show_id: None,
-            art_url: track.image(640).map(str::to_string),
-            art_small: track.image(64).map(str::to_string),
+            art_url: track
+                .image(640)
+                .map(str::to_string)
+                .or_else(|| self.local_art(uri)),
+            art_small: track
+                .image(64)
+                .map(str::to_string)
+                .or_else(|| self.local_art(uri)),
             duration_ms: track.duration_ms,
             position_ms: position_ms.min(track.duration_ms),
             playing: false,
@@ -3666,15 +3686,15 @@ impl App {
                     self.cover_checked(&id, request, images, result);
                 }
                 Event::LocalFilesFolderChosen(Some(folder)) => {
-                    self.set_local_files_folder(Some(folder));
+                    let standard = self.standard_folders.clone();
+                    self.change_local_files(|files| files.add(&folder, &standard));
                 }
                 Event::LocalFilesFolderChosen(None) => {}
-                Event::LocalFiles { folder, uris } => {
-                    // A scan of a folder since replaced says nothing now.
-                    if self.settings.local_files_folder().as_ref() == Some(&folder) {
-                        self.local_files = Some((folder, uris));
-                    }
-                }
+                Event::LocalFiles {
+                    folders,
+                    files,
+                    finished,
+                } => self.local_files_found(&folders, files, finished),
                 Event::PlaylistCoverChosen {
                     id,
                     request,
@@ -4359,14 +4379,17 @@ impl App {
                         }
                     }
                 }
+                self.player_reloading = false;
                 self.replay_queued_play();
             }
             LocalPlayback::Unavailable => {
+                self.player_reloading = false;
                 self.local_ready = false;
                 self.local_device_id = None;
             }
             LocalPlayback::Failed(message) => {
                 self.local_ready = false;
+                self.player_reloading = false;
                 if self.queued_play.take().is_some() {
                     self.clear_play_pending();
                     self.intent_track = None;
@@ -4500,7 +4523,7 @@ impl App {
                     self.load_new_release_page(true);
                 }
             }
-            Page::Search => {}
+            Page::Search | Page::LocalFiles => {}
             Page::LikedSongs => {
                 if !self.liked_songs.cache_checked {
                     self.ensure_liked_songs();
@@ -4764,7 +4787,9 @@ impl App {
                 || match page {
                     Page::Playlist(id) => self.playlist_pages.contains_key(id),
                     Page::Album(id) => self.album_pages.contains_key(id),
-                    Page::LikedSongs | Page::TopSongs | Page::NewReleases => true,
+                    Page::LikedSongs | Page::LocalFiles | Page::TopSongs | Page::NewReleases => {
+                        true
+                    }
                     _ => false,
                 }
         });
@@ -5494,6 +5519,7 @@ impl App {
 
     fn tick(&mut self, ctx: &egui::Context) {
         self.tick_sleep_timer(Instant::now());
+        self.tick_local_files(ctx);
         self.poll_custom_themes(ctx);
         self.retry_soloist_when_due(ctx);
         self.apply_soloist_prefs_when_due(ctx);
@@ -7194,6 +7220,7 @@ impl App {
         if let Some(focused) = focused {
             if focused && !self.window_focused {
                 self.rootlist_wanted = true;
+                self.local_files_may_have_changed();
             }
             self.window_focused = focused;
         }
@@ -7575,7 +7602,7 @@ impl App {
                     self.load_new_release_page(false);
                 }
             }
-            Page::Search => {}
+            Page::Search | Page::LocalFiles => {}
             Page::LikedSongs => {
                 self.ensure_liked_songs();
                 // An artist's page may have left a sorted list half loaded.
@@ -8711,7 +8738,7 @@ impl App {
             if uris.is_empty() {
                 return;
             }
-            let (uris, index) = cap_uris(&uris, index as u32);
+            let (uris, index) = cap_uris(&uris, index as u32, MAX_PLAYED_URIS);
             self.play_request(PlayRequest::tracks(uris).starting_at_index(index), false);
             return;
         }
@@ -12437,7 +12464,10 @@ impl App {
 
     /// Whether the sidebar lists `uri`, so its order has a place for it.
     fn is_sidebar_context(uri: &str) -> bool {
-        uri.contains(":playlist:") || uri.contains(":album:") || uri.contains(":collection")
+        uri.contains(":playlist:")
+            || uri.contains(":album:")
+            || uri.contains(":collection")
+            || uri == LOCAL_FILES_URI
     }
 
     /// Notes the contexts of a page of history older than every play the
@@ -12659,14 +12689,7 @@ impl App {
             .and_then(|page| {
                 page.items.items.iter().find_map(|row| {
                     let item = row.playable()?;
-                    if row.is_local
-                        || item.uri().is_empty()
-                        || matches!(item, PlayableItem::Track(track)
-                            if track.is_local || track.is_playable == Some(false))
-                    {
-                        return None;
-                    }
-                    Some(item.uri().to_string())
+                    self.starts_here(item).then(|| item.uri().to_string())
                 })
             });
         match first {
@@ -12687,6 +12710,10 @@ impl App {
         // A play from a row names its row again after this.
         self.played_row = None;
         self.resume_load = None;
+        if request.context_uri.as_deref() == Some(LOCAL_FILES_URI) {
+            self.play_local_files(request, shuffle_first);
+            return;
+        }
         self.start_play(request, shuffle_first);
     }
 
@@ -12825,7 +12852,16 @@ impl App {
                 self.subscriber_only_notice();
                 return;
             }
+            // A list keeps the context it is shown as played from.
+            let context = self
+                .assumed_context
+                .take()
+                .map(|context| context.uri)
+                .filter(|uri| request.context_uri.is_none() && !uri.is_empty());
             self.start_play(request, false);
+            if let Some(context) = context {
+                self.plays_from(context);
+            }
         }
     }
 
@@ -12920,11 +12956,15 @@ impl App {
             }
             None => {}
         }
-        let expected_track = keys.iter().find(|key| key.contains(":track:")).cloned();
+        let expected_track = keys
+            .iter()
+            .find(|key| key.contains(":track:") || is_local(key))
+            .cloned();
         if let Some(uri) = expected_track {
             if let Some(context) = &request.context_uri {
                 self.cache_track_from_context(context, &uri);
             }
+            self.cache_local_track(&uri);
             // A speaker still switching to an earlier pick reports no song
             // yet; that pick is then the stale answer to hold out against.
             let replaced = self.intent_track.take().map(|intent| intent.uri);
@@ -12966,6 +13006,9 @@ impl App {
         // Held for Soloist, never handed to the built-in player meanwhile.
         if self.soloist_waiting() {
             self.queued_play = Some(request);
+            return;
+        }
+        if self.wait_for_local_files(&request) {
             return;
         }
         match self.target() {
@@ -13010,6 +13053,12 @@ impl App {
             // playing, which a Sonos is.
             Target::Remote(device_id) => {
                 self.queued_play = None;
+                // Local files are on this computer, and only its built-in
+                // player reads them.
+                let Some(request) = local_files::without_local_files(request) else {
+                    self.refuse_local_file();
+                    return;
+                };
                 self.note_playback_choice(device_id.as_deref());
                 // Soloist cannot load Liked Songs as a context: Spotify
                 // answers its lookup of the collection with 404, and it
@@ -15114,37 +15163,20 @@ impl App {
             .collect()
     }
 
-    /// Plays a playlist's `spotify:local:` songs from `folder`, or none.
-    /// The player reads the folder when it starts, so it restarts.
-    pub(crate) fn set_local_files_folder(&mut self, folder: Option<std::path::PathBuf>) {
-        self.settings.local_files_folder = folder
-            .as_ref()
-            .map(|folder| folder.to_string_lossy().into_owned());
-        self.local_files = None;
-        if let Some(folder) = folder {
-            self.backend.send(Command::ScanLocalFiles(folder));
-        }
-        self.actions.push(Action::RestartEngine);
-    }
-
     /// Whether the song at `uri` can be queued. Spotify's queue refuses a
     /// `spotify:local:` URI, so a local file queues only on this computer's
-    /// active player, which plays it from the local files folder, and only
-    /// when the folder holds it (#1002). An episode only the podcast's
+    /// active player, which plays it from the local files folders, and only
+    /// when they held it as that player started (#1002). An episode only the podcast's
     /// subscribers can play is never queued: Spotify refuses its audio key.
     pub fn can_queue(&self, uri: &str) -> bool {
         (!uri.starts_with(LOCAL_URI_PREFIX)
-            || (self.queue_locally_reorderable() && self.local_file(uri).is_some()))
+            || (self.queue_locally_reorderable() && self.player_has(uri)))
             && !self.is_subscriber_only(uri)
     }
 
-    /// The file in the local files folder that `uri` plays from.
+    /// The file in the local files folders that `uri` plays from.
     pub fn local_file(&self, uri: &str) -> Option<&std::path::Path> {
-        if !uri.starts_with(LOCAL_URI_PREFIX) {
-            return None;
-        }
-        let (_, files) = self.local_files.as_ref()?;
-        files.get(uri)
+        local_files::file_of(self.local_files.as_ref(), uri)
     }
 
     /// The cover embedded in the local file `uri` plays from, unless it
@@ -15163,7 +15195,7 @@ impl App {
     }
 
     /// Whether `item` can start playback here: a local file only when the
-    /// local files folder holds it.
+    /// local files folders hold it.
     pub fn row_playable(&self, item: &PlayableItem) -> bool {
         (crate::ui::widgets::row_playable(item) || self.local_file(item.uri()).is_some())
             && !self.is_subscriber_only(item.uri())
@@ -15494,7 +15526,7 @@ impl App {
                     items.iter().cloned().map(|item| PlaylistItem {
                         added_at: added_at.clone(),
                         added_by: added_by.clone(),
-                        is_local: false,
+                        is_local: is_local(item.uri()),
                         item: Some(item),
                         track: None,
                     }),
@@ -15648,6 +15680,10 @@ impl App {
     }
 
     fn set_saved(&mut self, uri: String, saved: bool) {
+        // Spotify's Liked Songs takes no local files from here.
+        if is_local(&uri) {
+            return;
+        }
         if uri.starts_with("spotify:playlist:") {
             self.saved.insert(uri.clone(), saved);
             let id = util::uri_id(&uri).unwrap_or_default().to_string();
@@ -15907,7 +15943,7 @@ impl App {
                 if uris.is_empty() {
                     return;
                 }
-                let (uris, index) = cap_uris(&uris, index);
+                let (uris, index) = cap_uris(&uris, index, MAX_PLAYED_URIS);
                 let request = PlayRequest::tracks(uris).starting_at_index(index);
                 self.play_request(request, false);
             }
@@ -15962,7 +15998,7 @@ impl App {
                             .position(|held| *held == uri)
                             .map_or(index, |position| position as u32)
                     };
-                    let (uris, index) = cap_uris(uris.as_ref(), index);
+                    let (uris, index) = cap_uris(uris.as_ref(), index, MAX_PLAYED_URIS);
                     let request = PlayRequest::tracks(uris).starting_at_index(index);
                     self.play_request(request, false);
                 }
@@ -15985,11 +16021,12 @@ impl App {
                         index,
                         uri,
                     });
+                    let most = Self::play_cap(&context_uri);
                     let (uris, index) = if shuffled_start {
                         // Any row may start, with a full list around it.
-                        cap_uris_around(uris.as_ref(), index)
+                        cap_uris_around(uris.as_ref(), index, most)
                     } else {
-                        cap_uris(uris.as_ref(), index)
+                        cap_uris(uris.as_ref(), index, most)
                     };
                     if let Some(uri) = uris.get(index as usize) {
                         self.cache_track_from_context(&context_uri, uri);
@@ -15997,12 +16034,7 @@ impl App {
                     let request = PlayRequest::tracks(uris).starting_at_index(index);
                     self.play_request(request, false);
                     self.played_row = played;
-                    self.note_recent_context(&context_uri);
-                    self.assumed_context = Some(AssumedContext {
-                        uri: context_uri,
-                        shuffle: self.shuffle_wanted.then_some(true),
-                        at: Instant::now(),
-                    });
+                    self.plays_from(context_uri);
                 }
             },
             Action::ShufflePlay(uri) => {
@@ -16235,7 +16267,9 @@ impl App {
                     self.resync_local_queue();
                 }
             }
-            Action::SetSavedMany { uris, saved } => {
+            Action::SetSavedMany { mut uris, saved } => {
+                // Spotify's Liked Songs takes no local files from here.
+                uris.retain(|uri| !is_local(uri));
                 let mut changed_tracks = false;
                 for uri in &uris {
                     self.set_saved_state(uri.clone(), saved);
@@ -16921,6 +16955,10 @@ impl App {
                 self.settings.liked_songs_pinned = pinned
                     .iter()
                     .any(|key| key == crate::settings::LIKED_SONGS_KEY);
+                if self.settings.local_files.show {
+                    self.settings.local_files_pinned =
+                        pinned.iter().any(|key| key == LOCAL_FILES_URI);
+                }
                 self.settings.pinned_contexts = pinned;
                 if let Some(order) = playlist_order {
                     // Spotify doesn't let apps change the playlist order it
@@ -17099,13 +17137,7 @@ impl App {
             }
             Action::RestartEngine => {
                 self.save_settings();
-                let config = engine_config(
-                    &self.dirs,
-                    &self.settings,
-                    self.applied_proxy.clone(),
-                    std::sync::Arc::clone(&self.winamp.tap),
-                    std::sync::Arc::clone(&self.winamp.eq),
-                );
+                let config = self.next_engine_config();
                 self.backend.send(Command::RestartEngine(config));
                 if self.local_ready {
                     self.toast(gettext(self.locale, "Restarting local playback"));
@@ -17440,12 +17472,8 @@ impl App {
             }
             Action::OpenSkinsFolder => self.open_folder(self.dirs.skins_dir()),
             Action::ChooseLocalFilesFolder => self.backend.choose_local_files_folder(),
-            Action::ForgetLocalFilesFolder => self.set_local_files_folder(None),
-            Action::OpenLocalFilesFolder => {
-                if let Some(folder) = self.settings.local_files_folder() {
-                    self.open_folder(folder);
-                }
-            }
+            Action::SetLocalFiles(files) => self.change_local_files(|held| *held = files),
+            Action::OpenLocalFolder(folder) => self.open_folder(folder),
             Action::ToggleWinampMilkdrop => {
                 self.settings.milkdrop_open = !self.settings.milkdrop_open;
                 self.settings_dirty = true;
@@ -19019,72 +19047,12 @@ fn increase_playlist_total(playlist: &mut Playlist, added: u32) {
     }
 }
 
-const LOCAL_URI_PREFIX: &str = "spotify:local:";
-
 /// Whether the local engine's own queue takes `uri`: a track, an episode or
-/// a local file, which librespot plays from the local files folder.
+/// a local file, which librespot plays from the local files folders.
 fn engine_queues(uri: &str) -> bool {
     ["spotify:track:", "spotify:episode:", LOCAL_URI_PREFIX]
         .iter()
         .any(|prefix| uri.starts_with(prefix))
-}
-
-/// The files in the local files folder, found by the `spotify:local:` URI a
-/// playlist lists each by.
-#[derive(Default)]
-pub struct LocalFiles {
-    exact: HashMap<String, std::path::PathBuf>,
-    /// The player's own lookup, so a song shows as playable exactly when the
-    /// player would find a file for it, small differences included (#1116).
-    player: librespot_playback::local_file::LocalFileLookup,
-}
-
-impl LocalFiles {
-    pub fn get(&self, uri: &str) -> Option<&std::path::Path> {
-        if let Some(path) = self.exact.get(&local_file_key(uri)) {
-            return Some(path);
-        }
-        self.player
-            .get(&librespot_core::SpotifyUri::from_uri(uri).ok()?)
-    }
-
-    pub fn len(&self) -> usize {
-        self.exact.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.exact.is_empty()
-    }
-}
-
-impl From<librespot_playback::local_file::LocalFileLookup> for LocalFiles {
-    fn from(player: librespot_playback::local_file::LocalFileLookup) -> Self {
-        let exact = player
-            .iter()
-            .map(|(uri, path)| (uri.to_uri(), path.to_path_buf()))
-            .collect();
-        Self { exact, player }
-    }
-}
-
-impl From<HashMap<String, std::path::PathBuf>> for LocalFiles {
-    fn from(exact: HashMap<String, std::path::PathBuf>) -> Self {
-        Self {
-            exact,
-            ..Self::default()
-        }
-    }
-}
-
-/// A `spotify:local:` URI as the player keys it, parsed and written back as
-/// librespot does; empty for any other URI.
-pub(crate) fn local_file_key(uri: &str) -> String {
-    if !uri.starts_with(LOCAL_URI_PREFIX) {
-        return String::new();
-    }
-    librespot_core::SpotifyUri::from_uri(uri)
-        .map(|uri| uri.to_uri())
-        .unwrap_or_default()
 }
 
 /// Whether a day has passed since the banner last appeared. A missing,
@@ -19122,7 +19090,9 @@ pub fn engine_config(
         audio_cache_dir: settings.audio_cache.then(|| dirs.audio_cache_dir()),
         audio_cache_limit: Some(settings.audio_cache_mb.max(64) * 1024 * 1024),
         proxy,
-        local_files: settings.local_files_folder(),
+        // The player starts without them and reads them once they have been
+        // found (`App::tick_local_files`).
+        local_files: Vec::new(),
     }
 }
 
@@ -19447,6 +19417,10 @@ fn autoplay_seed(
         return None;
     }
     let track = before.track.as_ref()?;
+    // Spotify knows nothing that follows a file of one's own.
+    if is_local(&track.uri) {
+        return None;
+    }
     if list?.last() != Some(&track.uri) || track.duration_ms == 0 {
         return None;
     }
@@ -19485,21 +19459,21 @@ fn cap_liked_uris(mut uris: Vec<String>, start: usize, shuffle: bool) -> Vec<Str
 /// The most songs any other plain track list hands the player.
 const MAX_PLAYED_URIS: usize = 500;
 
-/// Caps large track lists at 500 items starting from the selected row.
-fn cap_uris(uris: &[String], index: u32) -> (Vec<String>, u32) {
-    if uris.len() <= MAX_PLAYED_URIS {
+/// Caps large track lists at `most` items starting from the selected row.
+fn cap_uris(uris: &[String], index: u32, most: usize) -> (Vec<String>, u32) {
+    if uris.len() <= most {
         return (uris.to_vec(), index);
     }
     let start = (index as usize).min(uris.len().saturating_sub(1));
-    let end = (start + MAX_PLAYED_URIS).min(uris.len());
+    let end = (start + most).min(uris.len());
     (uris[start..end].to_vec(), 0)
 }
 
-/// Caps large track lists at 500 items that include the selected row,
+/// Caps large track lists at `most` items that include the selected row,
 /// moving the window back near the end so it stays full.
-fn cap_uris_around(uris: &[String], index: u32) -> (Vec<String>, u32) {
-    let start = (index as usize).min(uris.len().saturating_sub(MAX_PLAYED_URIS));
-    let end = (start + MAX_PLAYED_URIS).min(uris.len());
+fn cap_uris_around(uris: &[String], index: u32, most: usize) -> (Vec<String>, u32) {
+    let start = (index as usize).min(uris.len().saturating_sub(most));
+    let end = (start + most).min(uris.len());
     (uris[start..end].to_vec(), index - start as u32)
 }
 
@@ -19557,6 +19531,7 @@ fn cover_error(locale: Locale, error: &crate::api::client::ApiError) -> String {
     }
 }
 
+mod local_files;
 mod radio;
 
 /// A list read before the playback session is up may come from a personal
@@ -19580,6 +19555,7 @@ mod tests {
     use crate::api::models::{
         Episode, Image, Page as ApiPage, ResumePoint, SavedEpisode, SavedTrack, SearchResults,
     };
+    use crate::local_files::local_file_key;
 
     #[test]
     fn sleep_timer_deadline_fires_once_and_can_be_cancelled() {
@@ -29812,17 +29788,17 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = app_with_local_manual_queue();
         app.backend.set_offline(true);
-        app.settings.local_files_folder = Some("/music".into());
-        app.local_files = Some((
-            "/music".into(),
-            Arc::new(
-                HashMap::from([
-                    (local_file_key(HELD), "/music/Home.mp3".into()),
-                    (local_file_key(ALSO_HELD), "/music/Away.mp3".into()),
-                ])
-                .into(),
-            ),
-        ));
+        let files: Arc<LocalFiles> = Arc::new(
+            HashMap::from([
+                (local_file_key(HELD), "/music/Home.mp3".into()),
+                (local_file_key(ALSO_HELD), "/music/Away.mp3".into()),
+            ])
+            .into(),
+        );
+        app.local_files = Some(Arc::clone(&files));
+        // Not before the player has read the folders.
+        assert!(!app.can_queue(HELD));
+        app.player_local_files = files;
         assert!(app.can_queue(HELD));
         assert!(!app.can_queue(MISSING));
         assert!(app.can_queue("spotify:track:x"));
@@ -43232,19 +43208,23 @@ mod tests {
         let spelled = local_track("spotify:local:The%20Artist:An%20Album:A%20Song:215");
         let missing = local_track("spotify:local:Someone:Else:Song:100");
         assert!(!app.row_playable(&held));
-        let folder = std::path::PathBuf::from("/music");
-        app.settings.local_files_folder = Some("/music".into());
-        let uris = Arc::new(LocalFiles::from(HashMap::from([(
+        local_folders(&mut app, &["/music"]);
+        let files = Arc::new(LocalFiles::from(HashMap::from([(
             local_file_key("spotify:local:The+Artist:An+Album:A+Song:215"),
             std::path::PathBuf::from("/music/A Song.mp3"),
         )])));
         // A scan of a folder since replaced is ignored.
         app.handle_backend_events(vec![Event::LocalFiles {
-            folder: "/elsewhere".into(),
-            uris: Arc::clone(&uris),
+            folders: vec!["/elsewhere".into()],
+            files: Arc::clone(&files),
+            finished: true,
         }]);
         assert!(app.local_files.is_none());
-        app.handle_backend_events(vec![Event::LocalFiles { folder, uris }]);
+        app.handle_backend_events(vec![Event::LocalFiles {
+            folders: vec!["/music".into()],
+            files,
+            finished: true,
+        }]);
         assert!(app.row_playable(&held));
         // Only the player's own lookup, empty here, can take another spelling.
         assert!(!app.row_playable(&spelled));
@@ -43266,10 +43246,8 @@ mod tests {
         let mut app = headless_app();
         app.backend.set_offline(true);
         assert_eq!(app.item_image(&local_track(uri), 64), None);
-        app.settings.local_files_folder = Some("/music".into());
-        app.local_files = Some((
-            "/music".into(),
-            Arc::new(HashMap::from([(local_file_key(uri), file.clone())]).into()),
+        app.local_files = Some(Arc::new(
+            HashMap::from([(local_file_key(uri), file.clone())]).into(),
         ));
         let url = crate::local_tags::art_url(&file);
         assert_eq!(app.item_image(&local_track(uri), 64), Some(url.clone()));
@@ -43288,23 +43266,242 @@ mod tests {
         assert_eq!(now.art_small.as_deref(), Some(url.as_str()));
     }
 
-    /// Choosing or removing the folder saves it and restarts local playback,
-    /// whose player reads the folder when it starts.
+    /// Turns local files on for `folders` alone.
+    fn local_folders(app: &mut App, folders: &[&str]) {
+        app.standard_folders = Default::default();
+        app.settings.local_files = crate::settings::LocalFilesSettings {
+            show: true,
+            folders: folders
+                .iter()
+                .map(|path| crate::settings::LocalFolder {
+                    path: (*path).into(),
+                    on: true,
+                })
+                .collect(),
+            ..Default::default()
+        };
+    }
+
+    /// What a scan of `folders` finds: `songs` titles, each in the first
+    /// folder, the first one the newest.
+    fn found_files(folders: &[&str], songs: &[&str]) -> Arc<LocalFiles> {
+        let folders: Vec<std::path::PathBuf> = folders.iter().map(Into::into).collect();
+        let rows: Vec<serde_json::Value> = songs
+            .iter()
+            .enumerate()
+            .map(|(n, title)| {
+                serde_json::json!({
+                    "uri": format!("spotify:local:Artist:Album:{title}:180"),
+                    "path": folders[0].join(format!("{title}.mp3")),
+                    "added_at": format!("2026-12-{:02}T10:00:00Z", 28 - n),
+                    "file_date": null,
+                })
+            })
+            .collect();
+        let kept = serde_json::json!({
+            "folders": folders, "songs": rows, "player_folders": folders,
+        });
+        Arc::new(LocalFiles::decode(&kept.to_string(), &folders).unwrap())
+    }
+
+    fn local_uri(title: &str) -> String {
+        format!("spotify:local:Artist:Album:{title}:180")
+    }
+
+    /// Several folders are read at once, each with a switch. One turned off
+    /// takes its songs away at once, and the rest are read again.
     #[test]
-    fn changing_the_local_files_folder_restarts_playback() {
+    fn local_files_come_from_every_folder_that_is_on() {
         let mut app = headless_app();
         app.backend.set_offline(true);
-        app.handle_backend_events(vec![Event::LocalFilesFolderChosen(Some("/music".into()))]);
-        assert_eq!(app.settings.local_files_folder.as_deref(), Some("/music"));
-        assert!(matches!(app.actions.as_slice(), [Action::RestartEngine]));
-        app.actions.clear();
+        app.standard_folders = Default::default();
+        app.backend.take_local_file_commands();
+        for folder in ["/music", "/media/usb", "/music"] {
+            app.handle_backend_events(vec![Event::LocalFilesFolderChosen(Some(folder.into()))]);
+        }
         app.handle_backend_events(vec![Event::LocalFilesFolderChosen(None)]);
-        assert_eq!(app.settings.local_files_folder.as_deref(), Some("/music"));
-        assert!(app.actions.is_empty());
-        app.apply(Action::ForgetLocalFilesFolder, &egui::Context::default());
-        assert_eq!(app.settings.local_files_folder, None);
+        // Choosing the first folder turned local files on, and a folder
+        // chosen twice is there once.
+        assert!(app.settings.local_files.show);
+        let both: Vec<std::path::PathBuf> = vec!["/music".into(), "/media/usb".into()];
+        assert_eq!(app.local_sources(), both);
+        assert_eq!(
+            app.backend.take_local_file_commands(),
+            [("scan", vec!["/music".into()]), ("scan", both.clone())]
+        );
+        app.handle_backend_events(vec![Event::LocalFiles {
+            folders: both,
+            files: found_files(&["/music", "/media/usb"], &["One", "Two"]),
+            finished: true,
+        }]);
+        assert_eq!(app.local_files.as_ref().unwrap().len(), 2);
+
+        let mut files = app.settings.local_files.clone();
+        files.folders[0].on = false;
+        app.apply(Action::SetLocalFiles(files), &egui::Context::default());
+        assert!(app.local_files.as_ref().unwrap().is_empty());
+        assert_eq!(
+            app.backend.take_local_file_commands(),
+            [("scan", vec!["/media/usb".into()])]
+        );
+
+        // Turned off altogether, there is nothing left to read or list.
+        let mut files = app.settings.local_files.clone();
+        files.show = false;
+        app.apply(Action::SetLocalFiles(files), &egui::Context::default());
         assert!(app.local_files.is_none());
-        assert!(matches!(app.actions.as_slice(), [Action::RestartEngine]));
+        assert_eq!(app.settings.local_files.folders.len(), 2);
+        app.backend.shutdown();
+    }
+
+    /// A list that is not complete adds songs and never takes any away.
+    #[test]
+    fn half_a_scan_never_shortens_local_files() {
+        let mut app = headless_app();
+        app.backend.set_offline(true);
+        local_folders(&mut app, &["/music"]);
+        let folders = vec![std::path::PathBuf::from("/music")];
+        let found = |titles: &[&str], finished| Event::LocalFiles {
+            folders: folders.clone(),
+            files: found_files(&["/music"], titles),
+            finished,
+        };
+        app.handle_backend_events(vec![found(&["One", "Two"], false)]);
+        app.handle_backend_events(vec![found(&["One"], false)]);
+        assert_eq!(app.local_files.as_ref().unwrap().len(), 2);
+        assert!(app.local_scan.pending());
+        app.handle_backend_events(vec![found(&["One"], true)]);
+        assert_eq!(app.local_files.as_ref().unwrap().len(), 1);
+        assert!(!app.local_scan.pending());
+        // The same songs found again keep the list, and what is cached by it.
+        let id = app.local_files.as_ref().unwrap().id();
+        app.handle_backend_events(vec![found(&["One"], true)]);
+        assert_eq!(app.local_files.as_ref().unwrap().id(), id);
+        app.backend.shutdown();
+    }
+
+    /// Local Files plays as listed, the newest first, and shows as what
+    /// plays. The player gets the songs: it has no such context.
+    #[test]
+    fn local_files_play_in_the_order_listed() {
+        let ctx = egui::Context::default();
+        let mut app = headless_app();
+        app.backend.set_offline(true);
+        app.local.connected = true;
+        app.local_files = Some(found_files(&["/music"], &["New", "Middle", "Old"]));
+        app.player_local_files = app.local_files.clone().unwrap();
+        app.backend.take_player_commands();
+        app.apply(
+            Action::PlayContext {
+                uri: LOCAL_FILES_URI.into(),
+                offset_uri: None,
+                offset_index: None,
+            },
+            &ctx,
+        );
+        let load = |app: &App| {
+            app.backend
+                .take_player_commands()
+                .into_iter()
+                .find_map(|command| match command {
+                    PlayerCommand::Load(load) => Some(load),
+                    _ => None,
+                })
+                .expect("a load")
+        };
+        let loaded = load(&app);
+        assert_eq!(loaded.context_uri, None);
+        assert_eq!(
+            loaded.uris,
+            [local_uri("New"), local_uri("Middle"), local_uri("Old")]
+        );
+        assert_eq!(loaded.offset_index, Some(0));
+        assert_eq!(app.playing_context_uri().as_deref(), Some(LOCAL_FILES_URI));
+        assert_eq!(app.now_playing().unwrap().title, "New");
+
+        // The page's own sort is the order played.
+        app.table_sorts.insert(
+            Page::LocalFiles,
+            TableSort {
+                column: SortColumn::Title,
+                ascending: true,
+            },
+        );
+        app.apply(
+            Action::PlayContext {
+                uri: LOCAL_FILES_URI.into(),
+                offset_uri: Some(local_uri("New")),
+                offset_index: None,
+            },
+            &ctx,
+        );
+        let loaded = load(&app);
+        assert_eq!(
+            loaded.uris,
+            [local_uri("Middle"), local_uri("New"), local_uri("Old")]
+        );
+        assert_eq!(loaded.offset_index, Some(1));
+        app.backend.shutdown();
+    }
+
+    /// The player reads its folders when it starts, so a file found since
+    /// waits for a player that has read them, once, and then plays.
+    #[test]
+    fn a_new_local_file_plays_once_the_player_has_read_it() {
+        let ctx = egui::Context::default();
+        let mut app = headless_app();
+        app.backend.set_offline(true);
+        app.auth = AuthStatus::Connected {
+            username: "alice".into(),
+        };
+        app.local.connected = true;
+        app.local_files = Some(found_files(&["/music"], &["New", "Old"]));
+        app.player_local_files = found_files(&["/music"], &["Old"]);
+        app.backend.take_local_file_commands();
+        app.backend.take_player_commands();
+        let play = |uri: String| Action::PlayUris {
+            uris: vec![uri],
+            index: 0,
+        };
+        // One it has read plays at once.
+        app.apply(play(local_uri("Old")), &ctx);
+        assert!(app.backend.take_local_file_commands().is_empty());
+        assert_eq!(app.backend.take_player_commands().len(), 1);
+
+        app.apply(play(local_uri("New")), &ctx);
+        app.apply(play(local_uri("New")), &ctx);
+        assert_eq!(
+            app.backend.take_local_file_commands(),
+            [("reload", vec!["/music".into()])]
+        );
+        assert!(app.backend.take_player_commands().is_empty());
+        // It shows as starting meanwhile.
+        assert_eq!(app.now_playing().unwrap().title, "New");
+        app.local.connected = true;
+        app.handle_playback(LocalPlayback::Ready {
+            device_id: "here".into(),
+        });
+        let commands = app.backend.take_player_commands();
+        assert!(matches!(commands.as_slice(), [PlayerCommand::Load(load)]
+            if load.uris == [local_uri("New")]));
+        assert!(app.queued_play.is_none());
+        app.backend.shutdown();
+    }
+
+    /// Other devices and Soloist have no local files: they get the rest of a
+    /// list, and a local file that was to start is refused.
+    #[test]
+    fn local_files_are_left_out_for_players_without_them() {
+        let track = |n: u32| format!("spotify:track:t{n}");
+        let list = vec![local_uri("One"), track(1), local_uri("Two"), track(2)];
+        let request = PlayRequest::tracks(list.clone()).starting_at_index(3);
+        let sent = local_files::without_local_files(request).unwrap();
+        assert_eq!(sent.uris, [track(1), track(2)]);
+        assert_eq!(sent.offset_position, Some(1));
+        let request = PlayRequest::tracks(list).starting_at_index(2);
+        assert!(local_files::without_local_files(request).is_none());
+        let request = PlayRequest::context("spotify:playlist:x").starting_at_uri(local_uri("One"));
+        assert!(local_files::without_local_files(request).is_none());
     }
 
     /// Removing one copy of a song the list holds twice removes that row
@@ -46513,7 +46710,7 @@ mod tests {
     #[test]
     fn shuffled_header_play_of_a_long_view_hands_over_a_full_list() {
         let uris: Vec<String> = (0..600).map(|n| format!("spotify:track:t{n}")).collect();
-        let (window, index) = cap_uris_around(&uris, 590);
+        let (window, index) = cap_uris_around(&uris, 590, MAX_PLAYED_URIS);
         assert_eq!(
             window.len(),
             MAX_PLAYED_URIS,
@@ -46525,12 +46722,12 @@ mod tests {
             Some(&uris[100]),
             "the window ends at the last song"
         );
-        let (window, index) = cap_uris_around(&uris, 3);
+        let (window, index) = cap_uris_around(&uris, 3, MAX_PLAYED_URIS);
         assert_eq!(
             (window.len(), window.first(), index),
             (MAX_PLAYED_URIS, Some(&uris[3]), 0)
         );
-        let (window, index) = cap_uris_around(&uris[..20], 7);
+        let (window, index) = cap_uris_around(&uris[..20], 7, MAX_PLAYED_URIS);
         assert_eq!((window.len(), index), (20, 7), "a short list is kept whole");
 
         let mut app = headless_app();

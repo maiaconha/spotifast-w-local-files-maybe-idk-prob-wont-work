@@ -160,12 +160,19 @@ pub(crate) mod tests {
         ]);
         file.extend(body);
         // MPEG-1 Layer III, 128 kbit/s, 44.1 kHz: 417 bytes a frame.
-        for _ in 0..4 {
+        for _ in 0..40 {
             let mut frame = vec![0xff, 0xfb, 0x90, 0x64];
             frame.resize(417, 0);
             file.extend(frame);
         }
         file
+    }
+
+    /// A text frame, such as `TIT2` for the title, in UTF-16.
+    pub(crate) fn id3_text(id: &[u8; 4], text: &str) -> Vec<u8> {
+        let mut body = vec![1, 0xff, 0xfe];
+        body.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
+        id3_frame(id, &body)
     }
 
     fn id3_frame(id: &[u8; 4], body: &[u8]) -> Vec<u8> {

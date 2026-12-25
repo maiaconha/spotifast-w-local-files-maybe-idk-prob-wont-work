@@ -261,6 +261,27 @@ podcast again instead of reusing the episodes loaded earlier, so new
 episodes appear without restarting Spotifast. The episodes already shown
 stay until the new list arrives.
 
+## Local files
+
+**Local Files** sits at the top of your playlists and lists the MP3 and FLAC
+files on this computer, the newest first. Play, shuffle, sort and filter it
+like a playlist, and drag its songs into one. You can move or unpin it like
+any other row.
+
+**Settings > Library preferences** chooses where it looks. Your Downloads and
+music folders are there from the start, each with its own switch, and **Add a
+source** adds as many folders as you like, a whole drive included. Subfolders
+are read too. On macOS, turn on **Local audio files** first.
+
+New and removed files show up while Spotifast is open, without a restart.
+The first time you play a file added since the player started, it takes a
+moment longer while the player reads the folders again.
+
+Folders your computer keeps to itself, such as `System Volume Information`,
+are passed over and the songs around them still appear. Local files play with
+Spotifast's own player on this computer, not with Soloist or on another
+device, and Spotify offers no likes or radio for them.
+
 ## Playing from the sidebar
 
 Double-click a playlist, Liked Songs, album, artist, or podcast row in the
@@ -929,7 +950,7 @@ use your own Client ID, authorize it again in Settings as well.
 ## Lyrics
 
 Choose the microphone button in the player bar, or press **L**, to open lyrics.
-A local file from a playlist shows the words in a `.lrc` file of the same name
+A local file shows the words in a `.lrc` file of the same name
 beside it, or in its own tags, and the cover in its tags; otherwise lyrics come
 from LRCLIB by its artist, title, album and length.
 A synced entry that times each word, as enhanced LRC files and many LRCLIB

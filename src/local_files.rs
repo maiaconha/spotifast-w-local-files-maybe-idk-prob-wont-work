@@ -1,0 +1,972 @@
+//! The local files on this computer: which folders are read for them, what
+//! is in them, and the `spotify:local:` URI each file is known by.
+//!
+//! Spotify's own app lists these under Local Files in Your Library, reads
+//! them from the Downloads and music folders and any folder added to them,
+//! a whole drive included, and shows a new file without a restart.
+//!
+//! librespot plays them, and names each by its tags, but its own search
+//! gives up on a folder at the first subfolder it may not open. Every drive
+//! has one (`System Volume Information`), so a whole drive came up empty.
+//! [`LocalFiles::scan`] walks the folders itself, past whatever does not
+//! open, and hands librespot only the folders it can read to the end
+//! ([`LocalFiles::player_folders`]). The scan waits for the disk and runs on
+//! the backend's runtime.
+
+use std::collections::{HashMap, HashSet};
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::Duration;
+
+use librespot_playback::local_file::{LocalFileLookup, create_local_file_lookup};
+use serde::{Deserialize, Serialize};
+use sha1::{Digest as _, Sha1};
+
+use crate::api::models::{PlayableItem, Track};
+
+pub const LOCAL_URI_PREFIX: &str = "spotify:local:";
+
+/// The Local Files page as something to play, pin and sort by. It is
+/// Spotifast's own: Spotify's `spotify:local-files` is refused by librespot,
+/// so the page's songs play as a list and this only names where they are from.
+pub const LOCAL_FILES_URI: &str = "spotifast:local-files";
+
+/// The files to look for. Spotify's own app also lists MP4 and M4P, which
+/// librespot looks for but cannot play: its decoder asks the AAC one for a
+/// channel count that Symphonia does not fill in.
+const AUDIO_EXTENSIONS: [&str; 2] = ["mp3", "flac"];
+
+/// How deep a folder may sit in a source. Deeper is a mistake or a loop.
+const MAX_DEPTH: usize = 128;
+
+/// How much may be copied for the player when a file can be neither read in
+/// place nor linked; see [`Shelf`].
+const MAX_COPIED: u64 = 4 << 30;
+
+/// One song in the local files folders.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LocalSong {
+    pub track: Track,
+    /// When the file arrived on this computer, as Spotify writes dates.
+    pub added_at: Option<String>,
+    /// When the file was last changed, which copying it keeps.
+    pub file_date: Option<String>,
+}
+
+/// The files in the local files folders, found by the `spotify:local:` URI a
+/// playlist lists each by.
+#[derive(Default)]
+pub struct LocalFiles {
+    exact: HashMap<String, PathBuf>,
+    /// The player's own lookup, so a song shows as playable exactly when the
+    /// player would find a file for it, small differences included (#1116).
+    player: LocalFileLookup,
+    /// Where a file the player reads under another path really is.
+    shelved: HashMap<PathBuf, PathBuf>,
+    /// Every file as a song, the last to arrive first, and those that
+    /// arrived together as they lie in their folders.
+    songs: Vec<LocalSong>,
+    player_folders: Vec<PathBuf>,
+    left_out: usize,
+    /// Tells this scan from every other one, for the views that cache rows.
+    id: u64,
+}
+
+impl LocalFiles {
+    /// The songs in `folders` and their subfolders, reading the disk. A file
+    /// is read again only when it changed since an earlier scan. `shelf` is
+    /// a folder of Spotifast's own, for the files the player cannot be
+    /// pointed at where they are. `progress` gets what has been found after
+    /// each folder but the last, so a large drive holds nothing up; `None`
+    /// is a scan that `stop` ended.
+    pub fn scan(
+        folders: &[PathBuf],
+        shelf: &Path,
+        stop: &AtomicBool,
+        mut progress: impl FnMut(Self),
+    ) -> Option<Self> {
+        let mut walk = Walk {
+            shelf,
+            stop,
+            done: HashMap::new(),
+            stack: Vec::new(),
+            links: HashSet::new(),
+            readable: Vec::new(),
+            loose: Vec::new(),
+        };
+        let mut player_folders: Vec<PathBuf> = Vec::new();
+        let mut read = HashSet::new();
+        for (index, folder) in folders.iter().enumerate() {
+            let found = walk.source(folder);
+            // Read the tags a folder at a time. librespot holds a lock for
+            // the length of a scan, and a player starting meanwhile waits
+            // for it before it plays anything.
+            for folder in walk.readable.drain(..) {
+                if stop.load(Ordering::Relaxed) {
+                    return None;
+                }
+                if read.insert(folder.clone()) {
+                    create_local_file_lookup(&[folder]);
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            }
+            if stop.load(Ordering::Relaxed) {
+                return None;
+            }
+            player_folders.extend(found);
+            player_folders = outermost(std::mem::take(&mut player_folders));
+            let last = index + 1 == folders.len();
+            if !last && (!player_folders.is_empty() || !walk.loose.is_empty()) {
+                let shelf = Shelf::fill(shelf, &walk.loose, false);
+                progress(Self::read(player_folders.clone(), shelf));
+            }
+        }
+        let shelf = Shelf::fill(shelf, &walk.loose, true);
+        if stop.load(Ordering::Relaxed) {
+            return None;
+        }
+        Some(Self::read(player_folders, shelf))
+    }
+
+    /// What librespot finds in `folders` and on the shelf, whose files it
+    /// has read before.
+    fn read(mut folders: Vec<PathBuf>, shelf: Shelf) -> Self {
+        if !shelf.files.is_empty() {
+            folders.push(shelf.folder);
+        }
+        let player = create_local_file_lookup(&folders);
+        let exact = player
+            .iter()
+            .map(|(uri, path)| {
+                let path = shelf.files.get(path).map_or(path, PathBuf::as_path);
+                (uri.to_uri(), path.to_path_buf())
+            })
+            .collect();
+        Self {
+            shelved: shelf.files,
+            player_folders: folders,
+            left_out: shelf.left_out,
+            ..Self::new(exact, player)
+        }
+    }
+
+    fn new(exact: HashMap<String, PathBuf>, player: LocalFileLookup) -> Self {
+        let songs = exact
+            .iter()
+            .filter_map(|(uri, path)| {
+                let (added_at, file_date) = dates(path);
+                song(uri, added_at, file_date)
+            })
+            .collect();
+        Self::listed(exact, player, songs)
+    }
+
+    fn listed(
+        exact: HashMap<String, PathBuf>,
+        player: LocalFileLookup,
+        songs: Vec<LocalSong>,
+    ) -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        let mut songs = songs;
+        songs.sort_by(|a, b| {
+            // Dates are written alike, so as text they are in order.
+            let place = |song: &LocalSong| exact.get(&song.track.uri);
+            b.added_at
+                .cmp(&a.added_at)
+                .then_with(|| place(a).cmp(&place(b)))
+        });
+        Self {
+            exact,
+            player,
+            songs,
+            id: NEXT.fetch_add(1, Ordering::Relaxed),
+            ..Self::default()
+        }
+    }
+
+    /// The file `uri` plays from.
+    pub fn get(&self, uri: &str) -> Option<&Path> {
+        if let Some(path) = self.exact.get(&local_file_key(uri)) {
+            return Some(path);
+        }
+        let path = self
+            .player
+            .get(&librespot_core::SpotifyUri::from_uri(uri).ok()?)?;
+        Some(self.shelved.get(path).map_or(path, PathBuf::as_path))
+    }
+
+    pub fn songs(&self) -> &[LocalSong] {
+        &self.songs
+    }
+
+    pub fn len(&self) -> usize {
+        self.exact.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.exact.is_empty()
+    }
+
+    pub fn id(&self) -> u64 {
+        self.id
+    }
+
+    /// The folders the player finds these files in, each of which it can
+    /// read to the end.
+    pub fn player_folders(&self) -> &[PathBuf] {
+        &self.player_folders
+    }
+
+    /// How many files were found but cannot be given to the player.
+    pub fn left_out(&self) -> usize {
+        self.left_out
+    }
+
+    /// The songs of these that lie in `folders`.
+    pub fn within(&self, folders: &[PathBuf]) -> Self {
+        let exact: HashMap<String, PathBuf> = self
+            .exact
+            .iter()
+            .filter(|(_, path)| folders.iter().any(|folder| path.starts_with(folder)))
+            .map(|(uri, path)| (uri.clone(), path.clone()))
+            .collect();
+        let songs = self
+            .songs
+            .iter()
+            .filter(|song| exact.contains_key(&song.track.uri))
+            .cloned()
+            .collect();
+        Self {
+            player_folders: self.player_folders.clone(),
+            ..Self::listed(exact, LocalFileLookup::default(), songs)
+        }
+    }
+
+    /// Whether a player that read `other` finds everything here.
+    pub fn same_player(&self, other: &Self) -> bool {
+        self.id == other.id
+            || (self.exact == other.exact && self.player_folders == other.player_folders)
+    }
+
+    /// Whether `other` found the same songs in the same files.
+    pub fn same_files(&self, other: &Self) -> bool {
+        self.exact == other.exact
+            && self.player_folders == other.player_folders
+            && self.left_out == other.left_out
+    }
+
+    /// The list as kept between runs, so that it shows at once while the
+    /// folders are read again.
+    pub fn encode(&self, folders: &[PathBuf]) -> Option<String> {
+        let saved = Saved {
+            folders: folders.to_vec(),
+            songs: self
+                .songs
+                .iter()
+                .filter_map(|song| {
+                    Some(SavedSong {
+                        uri: song.track.uri.clone(),
+                        // A path that is no text cannot be written in JSON.
+                        path: self.exact.get(&song.track.uri)?.to_str()?.to_owned(),
+                        added_at: song.added_at.clone(),
+                        file_date: song.file_date.clone(),
+                    })
+                })
+                .collect(),
+            player_folders: self.player_folders.clone(),
+        };
+        serde_json::to_string(&saved).ok()
+    }
+
+    /// The list an earlier run kept, if it was read from these `folders`.
+    pub fn decode(text: &str, folders: &[PathBuf]) -> Option<Self> {
+        let saved: Saved = serde_json::from_str(text).ok()?;
+        if saved.folders != folders {
+            return None;
+        }
+        let mut exact = HashMap::new();
+        let mut songs = Vec::new();
+        for entry in saved.songs {
+            if let Some(song) = song(&entry.uri, entry.added_at, entry.file_date) {
+                songs.push(song);
+                exact.insert(entry.uri, PathBuf::from(entry.path));
+            }
+        }
+        Some(Self {
+            player_folders: saved.player_folders,
+            ..Self::listed(exact, LocalFileLookup::default(), songs)
+        })
+    }
+}
+
+impl From<HashMap<String, PathBuf>> for LocalFiles {
+    fn from(exact: HashMap<String, PathBuf>) -> Self {
+        Self::new(exact, LocalFileLookup::default())
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct Saved {
+    folders: Vec<PathBuf>,
+    songs: Vec<SavedSong>,
+    #[serde(default)]
+    player_folders: Vec<PathBuf>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct SavedSong {
+    uri: String,
+    path: String,
+    added_at: Option<String>,
+    file_date: Option<String>,
+}
+
+fn song(uri: &str, added_at: Option<String>, file_date: Option<String>) -> Option<LocalSong> {
+    let id = librespot_core::SpotifyUri::from_uri(uri).ok()?;
+    let PlayableItem::Track(track) = crate::session_reads::local_track(&id, uri.to_owned())? else {
+        return None;
+    };
+    Some(LocalSong {
+        track,
+        added_at,
+        file_date,
+    })
+}
+
+/// A walk through the sources that nothing on the way can end.
+struct Walk<'a> {
+    shelf: &'a Path,
+    stop: &'a AtomicBool,
+    /// Sources walked so far, by where they really are: Downloads is also
+    /// on the drive it is on.
+    done: HashMap<PathBuf, Found>,
+    /// The folders being walked, by where they really are.
+    stack: Vec<PathBuf>,
+    /// Links followed so far, by where they lead.
+    links: HashSet<PathBuf>,
+    /// Folders with songs that librespot can read to the end, inner first.
+    readable: Vec<PathBuf>,
+    /// Songs right inside a folder that librespot cannot read to the end.
+    loose: Vec<PathBuf>,
+}
+
+#[derive(Clone, Default)]
+struct Found {
+    /// librespot can read this folder and everything in it.
+    readable: bool,
+    /// The outermost readable folders that hold songs.
+    folders: Vec<PathBuf>,
+}
+
+impl Walk<'_> {
+    fn source(&mut self, folder: &Path) -> Vec<PathBuf> {
+        let Ok(real) = folder.canonicalize() else {
+            log::info!("a local files folder is not there: {}", folder.display());
+            return Vec::new();
+        };
+        if !self.done.contains_key(&real) {
+            let found = self.enter(folder, real.clone());
+            self.done.insert(real.clone(), found);
+        }
+        self.done[&real].folders.clone()
+    }
+
+    fn enter(&mut self, folder: &Path, real: PathBuf) -> Found {
+        if let Some(found) = self.done.get(&real) {
+            return found.clone();
+        }
+        if self.stack.len() >= MAX_DEPTH || self.stack.contains(&real) {
+            return Found::default();
+        }
+        self.stack.push(real);
+        let found = self.visit(folder);
+        self.stack.pop();
+        found
+    }
+
+    fn visit(&mut self, folder: &Path) -> Found {
+        let entries = match std::fs::read_dir(folder) {
+            Ok(entries) => entries,
+            Err(error) => {
+                log::debug!("not looking for songs in {}: {error}", folder.display());
+                return Found::default();
+            }
+        };
+        let mut found = Found {
+            readable: true,
+            folders: Vec::new(),
+        };
+        let mut songs = Vec::new();
+        for entry in entries {
+            if self.stop.load(Ordering::Relaxed) {
+                return Found::default();
+            }
+            let Ok(entry) = entry else {
+                found.readable = false;
+                continue;
+            };
+            let path = entry.path();
+            let Ok(kind) = entry.file_type() else {
+                found.readable = false;
+                continue;
+            };
+            if kind.is_dir() || (kind.is_symlink() && path.is_dir()) {
+                let real = self.real(&path, &entry.file_name(), kind.is_symlink());
+                let inner = match real {
+                    Some(real) if !self.skips(&path) => self.enter(&path, real),
+                    _ => Found::default(),
+                };
+                found.readable &= inner.readable;
+                found.folders.extend(inner.folders);
+            } else if is_audio(&path) {
+                songs.push(path);
+            }
+        }
+        if songs.is_empty() {
+            return found;
+        }
+        if found.readable {
+            self.readable.push(folder.to_path_buf());
+            found.folders = vec![folder.to_path_buf()];
+        } else {
+            self.loose.extend(songs);
+        }
+        found
+    }
+
+    /// Where the folder at `path` really is; `None` for a link that leads
+    /// nowhere or was followed before.
+    fn real(&mut self, path: &Path, name: &OsStr, link: bool) -> Option<PathBuf> {
+        if !link {
+            return self.stack.last().map(|parent| parent.join(name));
+        }
+        let real = path.canonicalize().ok()?;
+        self.links.insert(real.clone()).then_some(real)
+    }
+
+    /// Deleted songs and the system's own files are not in anyone's library.
+    fn skips(&self, path: &Path) -> bool {
+        if path == self.shelf {
+            return true;
+        }
+        let Some(name) = path.file_name().map(|name| name.to_string_lossy()) else {
+            return false;
+        };
+        let name = name.to_lowercase();
+        let parent = path.parent();
+        let deleted = matches!(
+            name.as_str(),
+            "$recycle.bin" | "system volume information" | ".trash" | ".trashes"
+        ) || name.starts_with(".trash-")
+            || (name == "trash" && parent.is_some_and(|parent| parent.ends_with("share")));
+        let top = parent.is_some_and(|parent| parent.parent().is_none());
+        let system = if cfg!(windows) {
+            matches!(name.as_str(), "windows" | "recovery" | "$winreagent")
+        } else {
+            matches!(name.as_str(), "proc" | "sys" | "dev" | "run")
+        };
+        deleted || (top && system)
+    }
+}
+
+fn is_audio(path: &Path) -> bool {
+    path.extension()
+        .and_then(OsStr::to_str)
+        .is_some_and(|extension| {
+            AUDIO_EXTENSIONS
+                .iter()
+                .any(|audio| extension.eq_ignore_ascii_case(audio))
+        })
+}
+
+/// `folders` without those inside another of them.
+fn outermost(folders: Vec<PathBuf>) -> Vec<PathBuf> {
+    let all: HashSet<PathBuf> = folders.iter().cloned().collect();
+    let mut kept = HashSet::new();
+    folders
+        .into_iter()
+        .filter(|folder| !folder.ancestors().skip(1).any(|outer| all.contains(outer)))
+        .filter(|folder| kept.insert(folder.clone()))
+        .collect()
+}
+
+/// A folder of Spotifast's own with the songs that lie right beside a folder
+/// that does not open, as at the top of a drive. The player reads whole
+/// folders only and would stop there, so it gets these from here: a link to
+/// each, or a copy where the disk allows no link.
+struct Shelf {
+    folder: PathBuf,
+    /// Each file on the shelf, and the file it stands for.
+    files: HashMap<PathBuf, PathBuf>,
+    left_out: usize,
+}
+
+impl Shelf {
+    /// Puts `songs` on the shelf at `folder`. Only the `finished` list may
+    /// clear away what is no longer in it.
+    fn fill(folder: &Path, songs: &[PathBuf], finished: bool) -> Self {
+        let mut shelf = Self {
+            folder: folder.to_path_buf(),
+            files: HashMap::new(),
+            left_out: 0,
+        };
+        let mut copied = 0;
+        let mut kept = HashSet::new();
+        for song in songs {
+            let (Ok(metadata), Some(name)) = (song.metadata(), song.file_name()) else {
+                continue;
+            };
+            // A changed file is another one here, and keeps its name, which
+            // a song without a title goes by.
+            let mut hash = Sha1::new();
+            hash.update(song.as_os_str().as_encoded_bytes());
+            hash.update(metadata.len().to_le_bytes());
+            hash.update(format!("{:?}", metadata.modified().ok()));
+            let slot: String = hash.finalize()[..10]
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect();
+            let place = folder.join(&slot).join(name);
+            if place.exists() || put(song, &place, metadata.len(), &mut copied) {
+                kept.insert(slot);
+                shelf.files.insert(place, song.clone());
+            } else {
+                shelf.left_out += 1;
+            }
+        }
+        if shelf.left_out > 0 {
+            log::warn!(
+                "{} songs lie beside a folder that does not open and fit nowhere else",
+                shelf.left_out
+            );
+        }
+        if finished && let Ok(slots) = std::fs::read_dir(folder) {
+            for slot in slots.flatten() {
+                if !kept.contains(slot.file_name().to_string_lossy().as_ref()) {
+                    let _ = std::fs::remove_dir_all(slot.path());
+                }
+            }
+        }
+        shelf
+    }
+}
+
+/// Makes `place` the same file as `song`, or a copy of it.
+fn put(song: &Path, place: &Path, len: u64, copied: &mut u64) -> bool {
+    let Some(slot) = place.parent() else {
+        return false;
+    };
+    if std::fs::create_dir_all(slot).is_err() {
+        return false;
+    }
+    if std::fs::hard_link(song, place).is_ok() || symlink(song, place).is_ok() {
+        return true;
+    }
+    if copied.saturating_add(len) > MAX_COPIED {
+        return false;
+    }
+    // Copied under another name first: half a copy is no song.
+    let part = slot.join("part");
+    let done = std::fs::copy(song, &part).is_ok() && std::fs::rename(&part, place).is_ok();
+    if done {
+        *copied += len;
+    } else {
+        let _ = std::fs::remove_file(&part);
+    }
+    done
+}
+
+#[cfg(unix)]
+fn symlink(song: &Path, place: &Path) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(song, place)
+}
+
+/// Windows allows this to administrators and in its developer mode.
+#[cfg(windows)]
+fn symlink(song: &Path, place: &Path) -> std::io::Result<()> {
+    std::os::windows::fs::symlink_file(song, place)
+}
+
+/// When the file at `path` arrived here and when it was last changed. Not
+/// every file system knows when a file was made; the change stands in then.
+fn dates(path: &Path) -> (Option<String>, Option<String>) {
+    let Ok(metadata) = std::fs::metadata(path) else {
+        return (None, None);
+    };
+    let date = |time: std::io::Result<std::time::SystemTime>| {
+        let stamp = jiff::Timestamp::try_from(time.ok()?).ok()?;
+        let second = jiff::Timestamp::from_second(stamp.as_second()).ok()?;
+        Some(second.to_string())
+    };
+    let changed = date(metadata.modified());
+    (
+        date(metadata.created()).or_else(|| changed.clone()),
+        changed,
+    )
+}
+
+pub fn is_local(uri: &str) -> bool {
+    uri.starts_with(LOCAL_URI_PREFIX)
+}
+
+/// A `spotify:local:` URI as the player keys it, parsed and written back as
+/// librespot does; empty for any other URI.
+pub(crate) fn local_file_key(uri: &str) -> String {
+    if !is_local(uri) {
+        return String::new();
+    }
+    librespot_core::SpotifyUri::from_uri(uri)
+        .map(|uri| uri.to_uri())
+        .unwrap_or_default()
+}
+
+/// The folders Settings offers with a switch each, as Spotify's own app does.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct StandardFolders {
+    pub downloads: Option<PathBuf>,
+    pub music: Option<PathBuf>,
+}
+
+impl StandardFolders {
+    /// This account's Downloads and music folders, the ones that exist. A
+    /// Flatpak cannot see them, so there they are not offered.
+    pub fn find() -> Self {
+        let Some(dirs) = directories::UserDirs::new() else {
+            return Self::default();
+        };
+        let existing = |path: Option<&Path>| path.filter(|path| path.is_dir()).map(Path::to_owned);
+        Self {
+            downloads: existing(dirs.download_dir()),
+            music: existing(dirs.audio_dir()),
+        }
+    }
+
+    pub fn contains(&self, folder: &Path) -> bool {
+        [&self.downloads, &self.music]
+            .into_iter()
+            .flatten()
+            .any(|standard| standard == folder)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::local_tags::tests::{id3_text, mp3_with};
+
+    fn folder(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "spotifast-local-files-{name}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.canonicalize().unwrap()
+    }
+
+    fn put_song(path: &Path, title: &str, artist: &str, album: &str) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let song = mp3_with(&[
+            id3_text(b"TIT2", title),
+            id3_text(b"TPE1", artist),
+            id3_text(b"TALB", album),
+        ]);
+        std::fs::write(path, song).unwrap();
+    }
+
+    fn scan(folders: &[PathBuf], shelf: &Path) -> LocalFiles {
+        LocalFiles::scan(folders, shelf, &AtomicBool::new(false), |_| {}).unwrap()
+    }
+
+    fn titles(files: &LocalFiles) -> Vec<&str> {
+        let songs = files.songs().iter();
+        let mut titles: Vec<&str> = songs.map(|song| song.track.name.as_str()).collect();
+        titles.sort();
+        titles
+    }
+
+    /// Every song listed has its file, and the player finds each in the
+    /// folders it is given.
+    fn assert_playable(files: &LocalFiles) {
+        let player = create_local_file_lookup(files.player_folders());
+        assert_eq!(player.len(), files.len());
+        for song in files.songs() {
+            let uri = &song.track.uri;
+            assert!(song.track.is_local);
+            assert!(song.added_at.is_some() && song.file_date.is_some());
+            assert!(files.get(uri).is_some_and(Path::is_file), "{uri}");
+            assert_eq!(&local_file_key(uri), uri);
+            let id = librespot_core::SpotifyUri::from_uri(uri).unwrap();
+            assert!(player.get(&id).is_some_and(Path::is_file), "{uri}");
+        }
+    }
+
+    /// Several folders make one list, by title, each file with its own tags;
+    /// a file without any goes by its name, and other files are left out.
+    #[test]
+    fn every_folder_adds_its_songs_to_one_list() {
+        let root = folder("list");
+        let (downloads, music) = (root.join("Downloads"), root.join("Music"));
+        put_song(&downloads.join("b.mp3"), "b side", "Ana", "Sessão 1+1");
+        put_song(&music.join("Album/a.MP3"), "Água", "Zé", "Rio");
+        // The empty tag in front is left off.
+        std::fs::write(music.join("Sem Tags.mp3"), &mp3_with(&[])[10..]).unwrap();
+        std::fs::write(music.join("notes.txt"), b"not a song").unwrap();
+        std::fs::write(music.join("broken.mp3"), b"not a song").unwrap();
+
+        let shelf = root.join("shelf");
+        let folders = [downloads.clone(), music.clone(), root.join("unplugged")];
+        let mut partial = Vec::new();
+        let files = LocalFiles::scan(&folders, &shelf, &AtomicBool::new(false), |files| {
+            partial.push(files.len());
+        })
+        .unwrap();
+        // Downloads shows before the next folder has been read.
+        assert_eq!(partial, [1, 3]);
+        assert_eq!(titles(&files), ["Sem Tags", "b side", "Água"]);
+        assert_playable(&files);
+        let songs = files.songs().iter();
+        let song = songs
+            .map(|song| &song.track)
+            .find(|song| song.name == "Água");
+        let song = song.unwrap();
+        assert_eq!(song.artist_names(), "Zé");
+        assert_eq!(song.album.as_ref().unwrap().name, "Rio");
+        assert_eq!(files.player_folders(), [downloads.clone(), music]);
+
+        // Only one folder left: only its songs.
+        assert_eq!(titles(&scan(&[downloads], &shelf)), ["b side"]);
+        // A stopped scan answers nothing rather than half a library.
+        let stopped = LocalFiles::scan(&folders, &shelf, &AtomicBool::new(true), |_| {});
+        assert!(stopped.is_none());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// The drive that came up empty: a folder that does not open, or one of
+    /// the system's, sits among the music. Everything around it is found,
+    /// and what the player is given holds none of them.
+    #[test]
+    fn a_folder_that_does_not_open_hides_no_song_around_it() {
+        let root = folder("drive");
+        let drive = root.join("drive");
+        std::fs::create_dir_all(drive.join("$RECYCLE.BIN/S-1-5-18")).unwrap();
+        put_song(
+            &drive.join("$RECYCLE.BIN/S-1-5-21/$R1.mp3"),
+            "Deleted",
+            "A",
+            "B",
+        );
+        std::fs::create_dir_all(drive.join("System Volume Information")).unwrap();
+        put_song(&drive.join("loose.mp3"), "Loose", "A", "B");
+        put_song(&drive.join("Zebra/Album/one.mp3"), "One", "A", "B");
+        put_song(&drive.join("Zebra/two.mp3"), "Two", "A", "B");
+        put_song(&drive.join("Games/x/three.flac.mp3"), "Three", "A", "B");
+        let locked = drive.join("Games/locked");
+        std::fs::create_dir_all(&locked).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+        }
+
+        let shelf = root.join("shelf");
+        let files = scan(std::slice::from_ref(&drive), &shelf);
+        assert_eq!(titles(&files), ["Loose", "One", "Three", "Two"]);
+        assert_playable(&files);
+        assert_eq!(files.left_out(), 0);
+        assert!(files.player_folders().contains(&drive.join("Zebra")));
+        assert!(!files.player_folders().contains(&drive));
+        // The song at the top of the drive is listed where it is, though the
+        // player reads it from the shelf.
+        let songs = files.songs().iter();
+        let loose = songs
+            .map(|song| &song.track)
+            .find(|song| song.name == "Loose");
+        let loose = loose.unwrap().uri.clone();
+        assert_eq!(files.get(&loose), Some(drive.join("loose.mp3").as_path()));
+        assert!(files.player_folders().contains(&shelf));
+
+        // Gone from the drive, it leaves the shelf too.
+        std::fs::remove_file(drive.join("loose.mp3")).unwrap();
+        let files = scan(std::slice::from_ref(&drive), &shelf);
+        assert_eq!(titles(&files), ["One", "Three", "Two"]);
+        assert_eq!(std::fs::read_dir(&shelf).unwrap().count(), 0);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// A link back up the tree ends neither the walk nor the player's scan.
+    #[cfg(unix)]
+    #[test]
+    fn a_link_that_leads_in_a_circle_is_followed_once() {
+        let root = folder("links");
+        let music = root.join("music");
+        put_song(&music.join("in/one.mp3"), "One", "A", "B");
+        put_song(&root.join("elsewhere/two.mp3"), "Two", "A", "B");
+        std::os::unix::fs::symlink(&music, music.join("in/up")).unwrap();
+        std::os::unix::fs::symlink(root.join("elsewhere"), music.join("linked")).unwrap();
+        std::os::unix::fs::symlink(root.join("gone"), music.join("broken")).unwrap();
+        let files = scan(&[music], &root.join("shelf"));
+        assert_eq!(titles(&files), ["One", "Two"]);
+        assert_playable(&files);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// A folder inside another, such as Downloads on its drive, is read once
+    /// and lists each song once.
+    #[test]
+    fn a_folder_inside_another_lists_nothing_twice() {
+        let root = folder("nested");
+        put_song(&root.join("a.mp3"), "A", "A", "B");
+        put_song(&root.join("Downloads/b.mp3"), "B", "A", "B");
+        let folders = [root.join("Downloads"), root.clone()];
+        let files = scan(&folders, &std::env::temp_dir().join("spotifast-no-shelf"));
+        assert_eq!(titles(&files), ["A", "B"]);
+        assert_eq!(files.player_folders(), std::slice::from_ref(&root));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_new_or_deleted_file_is_told_from_an_unchanged_folder() {
+        let root = folder("changes");
+        let shelf = std::env::temp_dir().join("spotifast-no-shelf");
+        put_song(&root.join("one.mp3"), "One", "A", "B");
+        let folders = [root.clone()];
+        let first = scan(&folders, &shelf);
+        let again = scan(&folders, &shelf);
+        assert!(first.same_files(&again));
+        assert_ne!(first.id(), again.id());
+
+        put_song(&root.join("two.mp3"), "Two", "A", "B");
+        let added = scan(&folders, &shelf);
+        assert!(!first.same_files(&added));
+        assert_eq!(added.len(), 2);
+
+        std::fs::remove_file(root.join("one.mp3")).unwrap();
+        assert_eq!(scan(&folders, &shelf).len(), 1);
+
+        // A folder unplugged or deleted is no error, only empty.
+        std::fs::remove_dir_all(&root).unwrap();
+        assert!(scan(&folders, &shelf).is_empty());
+    }
+
+    /// As Spotify lists them: the last to arrive first, and an album copied
+    /// in one go in its own order.
+    #[test]
+    fn the_newest_files_are_listed_first() {
+        let entries = [
+            ("Old", "/m/z.mp3", "2024-01-01T00:00:00Z"),
+            ("Second", "/m/album/02.mp3", "2026-12-23T10:00:00Z"),
+            ("First", "/m/album/01.mp3", "2026-12-23T10:00:00Z"),
+        ];
+        let mut exact = HashMap::new();
+        let mut songs = Vec::new();
+        for (title, path, added) in entries {
+            let uri = format!("spotify:local:A:B:{title}:60");
+            songs.push(song(&uri, Some(added.into()), None).unwrap());
+            exact.insert(uri, PathBuf::from(path));
+        }
+        let files = LocalFiles::listed(exact, LocalFileLookup::default(), songs);
+        let songs = files.songs().iter();
+        let titles: Vec<&str> = songs.map(|song| song.track.name.as_str()).collect();
+        assert_eq!(titles, ["First", "Second", "Old"]);
+        // A folder turned off takes its songs along.
+        let album = files.within(&[PathBuf::from("/m/album")]);
+        assert_eq!(album.len(), 2);
+        assert_eq!(album.songs().len(), 2);
+    }
+
+    /// The next run lists the songs before the disk has been read, but only
+    /// while the same folders are on.
+    #[test]
+    fn the_list_is_kept_for_the_next_run() {
+        let root = folder("kept");
+        put_song(&root.join("one.mp3"), "Um & Dois", "Zé", "B");
+        let folders = [root.clone()];
+        let files = scan(&folders, &root.join("shelf"));
+        let text = files.encode(&folders).unwrap();
+        let kept = LocalFiles::decode(&text, &folders).unwrap();
+        assert_eq!(kept.songs(), files.songs());
+        let uri = &files.songs()[0].track.uri;
+        assert_eq!(kept.get(uri), files.get(uri));
+        assert!(kept.same_files(&files));
+        assert!(LocalFiles::decode(&text, &[]).is_none());
+        assert!(LocalFiles::decode("{", &folders).is_none());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// Plays `uri` through librespot's player, given what a scan of the
+    /// folders gave it, and returns how many samples reached the output.
+    fn play(files: &LocalFiles, uri: &str) -> usize {
+        use librespot_playback::audio_backend::{Sink, SinkResult};
+        use librespot_playback::player::{Player, PlayerEvent};
+        use librespot_playback::{convert::Converter, decoder::AudioPacket};
+        use std::sync::{Arc, atomic::AtomicUsize};
+
+        struct Counter(Arc<AtomicUsize>);
+        impl Sink for Counter {
+            fn write(&mut self, packet: AudioPacket, _: &mut Converter) -> SinkResult<()> {
+                if let AudioPacket::Samples(samples) = packet {
+                    self.0.fetch_add(samples.len(), Ordering::Relaxed);
+                }
+                Ok(())
+            }
+        }
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let written = Arc::new(AtomicUsize::new(0));
+            let counter = Counter(Arc::clone(&written));
+            let player = Player::new(
+                librespot_playback::config::PlayerConfig {
+                    local_file_directories: files.player_folders().to_vec(),
+                    ..Default::default()
+                },
+                librespot_core::Session::new(Default::default(), None),
+                Box::new(librespot_playback::mixer::NoOpVolume),
+                move || Box::new(counter),
+            );
+            let mut events = player.get_player_event_channel();
+            player.load(librespot_core::SpotifyUri::from_uri(uri).unwrap(), true, 0);
+            let end = async {
+                while let Some(event) = events.recv().await {
+                    match event {
+                        PlayerEvent::EndOfTrack { .. } | PlayerEvent::Unavailable { .. } => break,
+                        _ => {}
+                    }
+                }
+            };
+            tokio::time::timeout(Duration::from_secs(20), end)
+                .await
+                .expect("the song neither ended nor failed");
+            written.load(Ordering::Relaxed)
+        })
+    }
+
+    /// Every song on a drive with a folder that does not open plays, the
+    /// loose ones beside that folder too.
+    #[test]
+    fn songs_beside_a_folder_that_does_not_open_play() {
+        let root = folder("plays");
+        let drive = root.join("drive");
+        put_song(&drive.join("Album/in.mp3"), "Inside", "Ana", "Rio");
+        put_song(&drive.join("loose.mp3"), "Loose", "Ana", "Rio");
+        // Passed over by its name, as the tests may run as a user who can open
+        // any folder.
+        std::fs::create_dir_all(drive.join("System Volume Information")).unwrap();
+        let files = scan(&[drive], &root.join("shelf"));
+        assert_eq!(titles(&files), ["Inside", "Loose"]);
+        for song in files.songs() {
+            assert!(play(&files, &song.track.uri) > 0, "{}", song.track.name);
+        }
+        assert_eq!(play(&files, "spotify:local:No:Such:Song:9"), 0);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}

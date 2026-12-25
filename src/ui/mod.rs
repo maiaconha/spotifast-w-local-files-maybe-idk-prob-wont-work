@@ -11,6 +11,7 @@ pub mod home;
 mod keys;
 pub mod library;
 mod line;
+pub(crate) mod local_files;
 pub mod login;
 mod lyrics;
 pub mod new_releases;
@@ -331,6 +332,12 @@ fn page_tint(app: &mut App) -> Option<Color32> {
                 .accent_from_art
                 .then_some(Color32::from_rgb(0x50, 0x38, 0xc8));
         }
+        Page::LocalFiles => {
+            return app
+                .settings
+                .accent_from_art
+                .then_some(Color32::from_rgb(0x40, 0x00, 0xf4));
+        }
         _ => None,
     };
     if !app.settings.accent_from_art && image.is_some() {
@@ -412,6 +419,7 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                                 Page::NewReleases => new_releases::page(app, ui),
                                 Page::Search => search::show(app, ui),
                                 Page::LikedSongs => collection::liked(app, ui),
+                                Page::LocalFiles => local_files::show(app, ui),
                                 Page::Albums | Page::Artists | Page::Podcasts | Page::Episodes => {
                                     library::show(app, ui, page)
                                 }

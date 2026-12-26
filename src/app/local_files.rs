@@ -21,6 +21,9 @@ const RESCAN: Duration = Duration::from_secs(30);
 /// And only after resting this many times as long as the last scan took: a
 /// whole drive is slow to walk.
 const RESCAN_REST: u32 = 20;
+/// But not longer than this: the first walk of a drive takes far longer than
+/// the next, which finds its folders in memory.
+const RESCAN_LONGEST: Duration = Duration::from_secs(10 * 60);
 /// How long the first scan leaves a starting player alone. Both read the
 /// folders under one lock, and the player is wanted first.
 const PLAYER_START: Duration = Duration::from_secs(10);
@@ -75,7 +78,9 @@ impl LocalScan {
                 PLAYER_START.saturating_sub(self.chosen.elapsed())
             });
         };
-        let rest = RESCAN.max(took.saturating_mul(RESCAN_REST));
+        let rest = took
+            .saturating_mul(RESCAN_REST)
+            .clamp(RESCAN, RESCAN_LONGEST);
         (watching || self.came_back).then(|| rest.saturating_sub(ended.elapsed()))
     }
 }
@@ -135,9 +140,14 @@ impl App {
         }
         if !finished {
             // Half a scan adds to the list, and never takes songs from it.
-            let shown = self.local_files.as_ref().map_or(0, |files| files.len());
-            if self.local_scan.pending() && files.len() > shown {
-                self.local_files = Some(files);
+            match &self.local_files {
+                Some(shown) => {
+                    if let Some(joined) = shown.joined(&files) {
+                        self.local_files = Some(Arc::new(joined));
+                    }
+                }
+                None if !files.is_empty() => self.local_files = Some(files),
+                None => {}
             }
             return;
         }

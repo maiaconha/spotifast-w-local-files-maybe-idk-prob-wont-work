@@ -273,6 +273,8 @@ music folders are there from the start, each with its own switch, and **Add a
 source** adds as many folders as you like, a whole drive included. Subfolders
 are read too. On macOS, turn on **Local audio files** first.
 
+The first look through a large hard drive can take many minutes. Songs show as
+they are found, and the list is kept, so it is there at once the next time.
 New and removed files show up while Spotifast is open, without a restart.
 The first time you play a file added since the player started, it takes a
 moment longer while the player reads the folders again.

@@ -37,6 +37,8 @@ pub type ApiResult<T> = Result<T, ApiError>;
 
 const PREMIUM_NEEDED: &str = "Local playback needs Spotify Premium.";
 const ALBUM_TYPE_TIMEOUT: Duration = Duration::from_secs(30);
+/// How often the list of a scan of local files going on is written.
+const LOCAL_FILES_KEPT: Duration = Duration::from_secs(20);
 // Leave time for access-point retries plus resolver and authentication work.
 const ENGINE_CONNECT_TIMEOUT: Duration = Duration::from_secs(75);
 // Releases waiting for an EP check, beside the batch being read: four
@@ -2765,8 +2767,29 @@ impl Worker {
                             });
                             waker.wake();
                         };
-                        let files =
-                            LocalFiles::scan(&folders, &shelf, &stop, |files| send(files, false));
+                        let keep = |files: &LocalFiles| {
+                            if let Some(text) = files.encode(&folders)
+                                && let Err(error) = fastframe_file::write(&file, text)
+                            {
+                                log::warn!("unable to keep the list of local files: {error}");
+                            }
+                        };
+                        // A drive takes long to walk, and the app may close
+                        // before it is done: a longer list than the one kept
+                        // is worth keeping meanwhile.
+                        let mut kept = std::fs::read_to_string(&file)
+                            .ok()
+                            .and_then(|text| LocalFiles::decode(&text, &folders))
+                            .map_or(0, |files| files.len());
+                        let mut kept_at = None::<Instant>;
+                        let files = LocalFiles::scan(&folders, &shelf, &stop, |files| {
+                            let due = kept_at.is_none_or(|at| at.elapsed() >= LOCAL_FILES_KEPT);
+                            if due && files.len() > kept {
+                                keep(&files);
+                                (kept, kept_at) = (files.len(), Some(Instant::now()));
+                            }
+                            send(files, false);
+                        });
                         let Some(files) = files else {
                             return;
                         };
@@ -2776,11 +2799,7 @@ impl Worker {
                             folders.len(),
                             started.elapsed()
                         );
-                        if let Some(text) = files.encode(&folders)
-                            && let Err(error) = fastframe_file::write(&file, text)
-                        {
-                            log::warn!("unable to keep the list of local files: {error}");
-                        }
+                        keep(&files);
                         send(files, true);
                     });
                 }

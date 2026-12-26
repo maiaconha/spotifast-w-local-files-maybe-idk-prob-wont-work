@@ -17,7 +17,7 @@ use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use librespot_playback::local_file::{LocalFileLookup, create_local_file_lookup};
 use serde::{Deserialize, Serialize};
@@ -43,6 +43,9 @@ const MAX_DEPTH: usize = 128;
 /// How much may be copied for the player when a file can be neither read in
 /// place nor linked; see [`Shelf`].
 const MAX_COPIED: u64 = 4 << 30;
+
+/// How often a scan going on tells what it has found.
+const PROGRESS: Duration = Duration::from_secs(2);
 
 /// One song in the local files folders.
 #[derive(Clone, Debug, PartialEq)]
@@ -77,9 +80,9 @@ impl LocalFiles {
     /// The songs in `folders` and their subfolders, reading the disk. A file
     /// is read again only when it changed since an earlier scan. `shelf` is
     /// a folder of Spotifast's own, for the files the player cannot be
-    /// pointed at where they are. `progress` gets what has been found after
-    /// each folder but the last, so a large drive holds nothing up; `None`
-    /// is a scan that `stop` ended.
+    /// pointed at where they are. `progress` gets what has been found so far
+    /// after each of `folders` and every few seconds, as a large drive takes
+    /// minutes to walk the first time; `None` is a scan that `stop` ended.
     pub fn scan(
         folders: &[PathBuf],
         shelf: &Path,
@@ -87,46 +90,31 @@ impl LocalFiles {
         mut progress: impl FnMut(Self),
     ) -> Option<Self> {
         let mut walk = Walk {
-            shelf,
+            shelf: Shelf::new(shelf),
             stop,
             done: HashMap::new(),
             stack: Vec::new(),
             links: HashSet::new(),
-            readable: Vec::new(),
-            loose: Vec::new(),
+            read: Vec::new(),
+            songs: HashMap::new(),
+            progress: &mut progress,
+            shown: 0,
+            wait: PROGRESS,
+            last: Instant::now(),
         };
         let mut player_folders: Vec<PathBuf> = Vec::new();
-        let mut read = HashSet::new();
-        for (index, folder) in folders.iter().enumerate() {
+        for folder in folders {
             let found = walk.source(folder);
-            // Read the tags a folder at a time. librespot holds a lock for
-            // the length of a scan, and a player starting meanwhile waits
-            // for it before it plays anything.
-            for folder in walk.readable.drain(..) {
-                if stop.load(Ordering::Relaxed) {
-                    return None;
-                }
-                if read.insert(folder.clone()) {
-                    create_local_file_lookup(&[folder]);
-                    std::thread::sleep(Duration::from_millis(1));
-                }
-            }
             if stop.load(Ordering::Relaxed) {
                 return None;
             }
             player_folders.extend(found);
-            player_folders = outermost(std::mem::take(&mut player_folders));
-            let last = index + 1 == folders.len();
-            if !last && (!player_folders.is_empty() || !walk.loose.is_empty()) {
-                let shelf = Shelf::fill(shelf, &walk.loose, false);
-                progress(Self::read(player_folders.clone(), shelf));
-            }
+            player_folders = outermost(player_folders);
+            // A folder that is done shows before the next one is walked.
+            walk.tell();
         }
-        let shelf = Shelf::fill(shelf, &walk.loose, true);
-        if stop.load(Ordering::Relaxed) {
-            return None;
-        }
-        Some(Self::read(player_folders, shelf))
+        walk.shelf.clear_others();
+        Some(Self::read(player_folders, walk.shelf))
     }
 
     /// What librespot finds in `folders` and on the shelf, whose files it
@@ -243,6 +231,25 @@ impl LocalFiles {
         }
     }
 
+    /// These with the songs of `other` that are new to them, or `None` when
+    /// none is.
+    pub fn joined(&self, other: &Self) -> Option<Self> {
+        let new = |song: &&LocalSong| !self.exact.contains_key(&song.track.uri);
+        let mut songs: Vec<LocalSong> = other.songs.iter().filter(new).cloned().collect();
+        if songs.is_empty() {
+            return None;
+        }
+        songs.extend(self.songs.iter().cloned());
+        let mut exact = other.exact.clone();
+        exact.extend(self.exact.clone());
+        let folders = [self.player_folders(), other.player_folders()].concat();
+        Some(Self {
+            player_folders: outermost(folders),
+            left_out: self.left_out,
+            ..Self::listed(exact, LocalFileLookup::default(), songs)
+        })
+    }
+
     /// Whether a player that read `other` finds everything here.
     pub fn same_player(&self, other: &Self) -> bool {
         self.id == other.id
@@ -336,7 +343,8 @@ fn song(uri: &str, added_at: Option<String>, file_date: Option<String>) -> Optio
 
 /// A walk through the sources that nothing on the way can end.
 struct Walk<'a> {
-    shelf: &'a Path,
+    /// The songs right inside a folder that librespot cannot read to the end.
+    shelf: Shelf,
     stop: &'a AtomicBool,
     /// Sources walked so far, by where they really are: Downloads is also
     /// on the drive it is on.
@@ -345,10 +353,16 @@ struct Walk<'a> {
     stack: Vec<PathBuf>,
     /// Links followed so far, by where they lead.
     links: HashSet<PathBuf>,
-    /// Folders with songs that librespot can read to the end, inner first.
-    readable: Vec<PathBuf>,
-    /// Songs right inside a folder that librespot cannot read to the end.
-    loose: Vec<PathBuf>,
+    /// Folders with songs that librespot has read to the end, inner first.
+    read: Vec<PathBuf>,
+    /// The songs in them.
+    songs: HashMap<String, PathBuf>,
+    progress: &'a mut dyn FnMut(LocalFiles),
+    /// How many songs `progress` was told of, and when.
+    shown: usize,
+    last: Instant,
+    /// How long until it is told again.
+    wait: Duration,
 }
 
 #[derive(Clone, Default)]
@@ -397,11 +411,8 @@ impl Walk<'_> {
             readable: true,
             folders: Vec::new(),
         };
-        let mut songs = Vec::new();
+        let (mut songs, mut inside) = (Vec::new(), Vec::new());
         for entry in entries {
-            if self.stop.load(Ordering::Relaxed) {
-                return Found::default();
-            }
             let Ok(entry) = entry else {
                 found.readable = false;
                 continue;
@@ -412,27 +423,91 @@ impl Walk<'_> {
                 continue;
             };
             if kind.is_dir() || (kind.is_symlink() && path.is_dir()) {
-                let real = self.real(&path, &entry.file_name(), kind.is_symlink());
-                let inner = match real {
-                    Some(real) if !self.skips(&path) => self.enter(&path, real),
-                    _ => Found::default(),
-                };
-                found.readable &= inner.readable;
-                found.folders.extend(inner.folders);
+                if is_dull(&entry.file_name()) {
+                    continue;
+                }
+                if self.skips(&path) {
+                    found.readable = false;
+                } else {
+                    inside.push((path, entry.file_name(), kind.is_symlink()));
+                }
             } else if is_audio(&path) {
                 songs.push(path);
             }
         }
-        if songs.is_empty() {
+        // At the top of a drive the songs show before the rest is walked.
+        if !found.readable {
+            self.shelve(std::mem::take(&mut songs));
+        }
+        for (path, name, link) in inside {
+            if self.stop.load(Ordering::Relaxed) {
+                return Found::default();
+            }
+            let inner = match self.real(&path, &name, link) {
+                Some(real) => self.enter(&path, real),
+                None => Found::default(),
+            };
+            found.readable &= inner.readable;
+            found.folders.extend(inner.folders);
+        }
+        if songs.is_empty() || self.stop.load(Ordering::Relaxed) {
             return found;
         }
         if found.readable {
-            self.readable.push(folder.to_path_buf());
+            self.read_tags(folder);
+            self.read.push(folder.to_path_buf());
             found.folders = vec![folder.to_path_buf()];
         } else {
-            self.loose.extend(songs);
+            self.shelve(songs);
         }
         found
+    }
+
+    fn shelve(&mut self, songs: Vec<PathBuf>) {
+        for song in songs {
+            if self.stop.load(Ordering::Relaxed) {
+                return;
+            }
+            if let Some(slot) = self.shelf.add(&song) {
+                self.read_tags(&slot);
+            }
+        }
+    }
+
+    /// Reads the tags in `folder`. A folder at a time, as librespot holds a
+    /// lock for the length of a scan, and a player starting meanwhile waits
+    /// for it before it plays anything.
+    fn read_tags(&mut self, folder: &Path) {
+        let found = create_local_file_lookup(&[folder.to_path_buf()]);
+        self.songs.extend(found.iter().map(|(uri, path)| {
+            let path = self.shelf.files.get(path).map_or(path, PathBuf::as_path);
+            (uri.to_uri(), path.to_path_buf())
+        }));
+        std::thread::sleep(Duration::from_millis(1));
+        if self.last.elapsed() >= self.wait {
+            self.tell();
+        }
+    }
+
+    /// Tells `progress` of the songs found since the last time, if any.
+    fn tell(&mut self) {
+        if self.songs.len() <= self.shown {
+            return;
+        }
+        let started = Instant::now();
+        self.shown = self.songs.len();
+        self.read = outermost(std::mem::take(&mut self.read));
+        let mut player_folders = self.read.clone();
+        if !self.shelf.files.is_empty() {
+            player_folders.push(self.shelf.folder.clone());
+        }
+        (self.progress)(LocalFiles {
+            player_folders,
+            ..LocalFiles::new(self.songs.clone(), LocalFileLookup::default())
+        });
+        // A long list takes a while to put together, and the walk is to go on.
+        self.wait = PROGRESS.max(started.elapsed() * 10);
+        self.last = Instant::now();
     }
 
     /// Where the folder at `path` really is; `None` for a link that leads
@@ -447,7 +522,7 @@ impl Walk<'_> {
 
     /// Deleted songs and the system's own files are not in anyone's library.
     fn skips(&self, path: &Path) -> bool {
-        if path == self.shelf {
+        if path == self.shelf.folder {
             return true;
         }
         let Some(name) = path.file_name().map(|name| name.to_string_lossy()) else {
@@ -462,12 +537,28 @@ impl Walk<'_> {
             || (name == "trash" && parent.is_some_and(|parent| parent.ends_with("share")));
         let top = parent.is_some_and(|parent| parent.parent().is_none());
         let system = if cfg!(windows) {
-            matches!(name.as_str(), "windows" | "recovery" | "$winreagent")
+            matches!(
+                name.as_str(),
+                "windows"
+                    | "recovery"
+                    | "$winreagent"
+                    | "windowsapps"
+                    | "wpsystem"
+                    | "wudownloadcache"
+            )
         } else {
             matches!(name.as_str(), "proc" | "sys" | "dev" | "run")
         };
         deleted || (top && system)
     }
+}
+
+/// Folders that programs fill with thousands of others and nobody keeps songs
+/// in. They open, so the player may come across them.
+fn is_dull(name: &OsStr) -> bool {
+    [".git", "node_modules", "__pycache__"]
+        .iter()
+        .any(|dull| name.eq_ignore_ascii_case(dull))
 }
 
 fn is_audio(path: &Path) -> bool {
@@ -500,55 +591,64 @@ struct Shelf {
     /// Each file on the shelf, and the file it stands for.
     files: HashMap<PathBuf, PathBuf>,
     left_out: usize,
+    /// How much was copied, and the places in use.
+    copied: u64,
+    kept: HashSet<String>,
 }
 
 impl Shelf {
-    /// Puts `songs` on the shelf at `folder`. Only the `finished` list may
-    /// clear away what is no longer in it.
-    fn fill(folder: &Path, songs: &[PathBuf], finished: bool) -> Self {
-        let mut shelf = Self {
+    fn new(folder: &Path) -> Self {
+        Self {
             folder: folder.to_path_buf(),
             files: HashMap::new(),
             left_out: 0,
-        };
-        let mut copied = 0;
-        let mut kept = HashSet::new();
-        for song in songs {
-            let (Ok(metadata), Some(name)) = (song.metadata(), song.file_name()) else {
-                continue;
-            };
-            // A changed file is another one here, and keeps its name, which
-            // a song without a title goes by.
-            let mut hash = Sha1::new();
-            hash.update(song.as_os_str().as_encoded_bytes());
-            hash.update(metadata.len().to_le_bytes());
-            hash.update(format!("{:?}", metadata.modified().ok()));
-            let slot: String = hash.finalize()[..10]
-                .iter()
-                .map(|byte| format!("{byte:02x}"))
-                .collect();
-            let place = folder.join(&slot).join(name);
-            if place.exists() || put(song, &place, metadata.len(), &mut copied) {
-                kept.insert(slot);
-                shelf.files.insert(place, song.clone());
-            } else {
-                shelf.left_out += 1;
-            }
+            copied: 0,
+            kept: HashSet::new(),
         }
-        if shelf.left_out > 0 {
+    }
+
+    /// Puts `song` on the shelf, in the folder returned.
+    fn add(&mut self, song: &Path) -> Option<PathBuf> {
+        let (metadata, name) = (song.metadata().ok()?, song.file_name()?);
+        // A changed file is another one here, and keeps its name, which a
+        // song without a title goes by.
+        let mut hash = Sha1::new();
+        hash.update(song.as_os_str().as_encoded_bytes());
+        hash.update(metadata.len().to_le_bytes());
+        hash.update(format!("{:?}", metadata.modified().ok()));
+        let slot: String = hash.finalize()[..10]
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        let folder = self.folder.join(&slot);
+        let place = folder.join(name);
+        if !place.exists() && !put(song, &place, metadata.len(), &mut self.copied) {
+            self.left_out += 1;
+            return None;
+        }
+        self.kept.insert(slot);
+        self.files.insert(place, song.to_path_buf());
+        Some(folder)
+    }
+
+    /// Clears away what an earlier scan put here and this one did not.
+    fn clear_others(&self) {
+        if self.left_out > 0 {
             log::warn!(
                 "{} songs lie beside a folder that does not open and fit nowhere else",
-                shelf.left_out
+                self.left_out
             );
         }
-        if finished && let Ok(slots) = std::fs::read_dir(folder) {
+        if let Ok(slots) = std::fs::read_dir(&self.folder) {
             for slot in slots.flatten() {
-                if !kept.contains(slot.file_name().to_string_lossy().as_ref()) {
+                if !self
+                    .kept
+                    .contains(slot.file_name().to_string_lossy().as_ref())
+                {
                     let _ = std::fs::remove_dir_all(slot.path());
                 }
             }
         }
-        shelf
     }
 }
 
@@ -740,6 +840,40 @@ mod tests {
         // A stopped scan answers nothing rather than half a library.
         let stopped = LocalFiles::scan(&folders, &shelf, &AtomicBool::new(true), |_| {});
         assert!(stopped.is_none());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// What shows while a drive is walked is already whole: the songs at its
+    /// top are listed as the files they are, and the player finds each.
+    #[test]
+    fn half_a_scan_lists_songs_that_play() {
+        let root = folder("half");
+        let (drive, usb) = (root.join("drive"), root.join("usb"));
+        put_song(&drive.join("top.mp3"), "Top", "Ana", "One");
+        put_song(&drive.join("Album/in.mp3"), "In", "Ana", "One");
+        put_song(&drive.join("$RECYCLE.BIN/gone.mp3"), "Gone", "Ana", "One");
+        put_song(&usb.join("more.mp3"), "More", "Ana", "One");
+        // Nothing in here is music, however many folders it has.
+        put_song(&drive.join("Code/.git/x.mp3"), "Object", "Ana", "One");
+        let mut partial = Vec::new();
+        let folders = [drive.clone(), usb];
+        let shelf = root.join("shelf");
+        LocalFiles::scan(&folders, &shelf, &AtomicBool::new(false), |files| {
+            partial.push(files);
+        })
+        .unwrap();
+        let first = &partial[0];
+        assert_eq!(titles(first), ["In", "Top"]);
+        let top = first.songs().iter().find(|song| song.track.name == "Top");
+        let uri = &top.unwrap().track.uri;
+        assert_eq!(first.get(uri), Some(drive.join("top.mp3").as_path()));
+        assert_eq!(first.player_folders(), [drive.join("Album"), shelf]);
+
+        // A list that is longer already gains the new songs and loses none.
+        let last = &partial[1];
+        let kept = last.within(std::slice::from_ref(&folders[1]));
+        assert_eq!(titles(&kept.joined(first).unwrap()), ["In", "More", "Top"]);
+        assert!(last.joined(first).is_none());
         let _ = std::fs::remove_dir_all(root);
     }
 

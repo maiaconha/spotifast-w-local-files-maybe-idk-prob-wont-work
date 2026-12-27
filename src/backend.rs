@@ -24,7 +24,7 @@ use crate::credentials::{
 };
 use crate::http::Http;
 use crate::images::ArtLoader;
-use crate::local_files::LocalFiles;
+use crate::local_files::{LocalFiles, LocalSong};
 use crate::model::{PlaylistCache, TopPeriod};
 use crate::paths::AppDirs;
 use crate::player::{
@@ -811,6 +811,16 @@ pub enum Command {
     /// Create a folder if needed and open it in the file manager, off the UI
     /// thread: on Linux the launcher can wait until the file manager quits.
     OpenFolder(std::path::PathBuf),
+    /// Show a file in the file manager, off the UI thread like the folders.
+    ShowFile(std::path::PathBuf),
+    /// Read the songs in files dropped on a playlist. Those in `known` are
+    /// not read again.
+    ReadDroppedFiles {
+        playlist_id: String,
+        position: u32,
+        files: Vec<std::path::PathBuf>,
+        known: Option<Arc<LocalFiles>>,
+    },
     /// Read or change the login registration, off the UI thread: it reads
     /// and writes a file, the registry or D-Bus, and the Flatpak portal may
     /// ask the person first.
@@ -1197,6 +1207,15 @@ pub enum Event {
         folder: std::path::PathBuf,
         error: String,
     },
+    /// The songs in files from `Command::ReadDroppedFiles`, those that are
+    /// some.
+    DroppedFilesRead {
+        playlist_id: String,
+        position: u32,
+        songs: Vec<(std::path::PathBuf, LocalSong)>,
+        /// How many hold none.
+        unread: usize,
+    },
     /// GitHub answered an update check, or the request failed.
     UpdateChecked {
         manual: bool,
@@ -1566,6 +1585,7 @@ impl Backend {
             Command::Accent { .. }
                 | Command::ClearAudioCache
                 | Command::OpenFolder(_)
+                | Command::ShowFile(_)
                 | Command::Shutdown
                 | Command::CheckForUpdates { .. }
                 | Command::DownloadUpdate { .. }
@@ -2664,6 +2684,48 @@ impl Worker {
                             )));
                             waker.wake();
                         }
+                    });
+                }
+                Command::ShowFile(file) => {
+                    let events = self.events.clone();
+                    let waker = self.waker.clone();
+                    tokio::task::spawn_blocking(move || {
+                        if let Err(error) = crate::opener::show_file(&file) {
+                            let _ = events.send(Event::FolderNotOpened {
+                                folder: file,
+                                error: error.to_string(),
+                            });
+                            waker.wake();
+                        }
+                    });
+                }
+                Command::ReadDroppedFiles {
+                    playlist_id,
+                    position,
+                    files,
+                    known,
+                } => {
+                    let events = self.events.clone();
+                    let waker = self.waker.clone();
+                    tokio::task::spawn_blocking(move || {
+                        let asked = files.len();
+                        let songs: Vec<_> = files
+                            .into_iter()
+                            .filter_map(|file| {
+                                let song = known
+                                    .as_ref()
+                                    .and_then(|known| known.song_at(&file).cloned())
+                                    .or_else(|| LocalSong::read(&file))?;
+                                Some((file, song))
+                            })
+                            .collect();
+                        let _ = events.send(Event::DroppedFilesRead {
+                            playlist_id,
+                            position,
+                            unread: asked - songs.len(),
+                            songs,
+                        });
+                        waker.wake();
                     });
                 }
                 Command::OpenFolder(folder) => {

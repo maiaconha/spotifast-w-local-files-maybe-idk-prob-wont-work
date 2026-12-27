@@ -1444,6 +1444,12 @@ pub enum Action {
         position: u32,
         items: Vec<PlayableItem>,
     },
+    /// Add files dropped from the file manager, at an absolute position.
+    InsertFilesInPlaylist {
+        playlist_id: String,
+        position: u32,
+        files: Vec<std::path::PathBuf>,
+    },
     ConfirmAddToPlaylist {
         playlist_id: String,
         playlist_name: String,
@@ -1522,6 +1528,8 @@ pub enum Action {
     },
     RefreshQueue,
     CopyLink(String),
+    /// Show the local file a song plays from in the file manager.
+    ShowLocalFile(String),
     /// Copy plain text, such as a song title or its artists.
     CopyText(String),
     /// Copy picked songs' links, one per line, and remember the songs so a

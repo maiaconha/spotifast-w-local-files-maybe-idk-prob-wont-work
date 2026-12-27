@@ -58,6 +58,21 @@ pub struct LocalSong {
     pub file_date: Option<String>,
 }
 
+impl LocalSong {
+    /// The song in the file at `path`, reading the disk. librespot as it is
+    /// reads whole folders only; the patched one (`contrib/librespot`) one file.
+    pub fn read(path: &Path) -> Option<Self> {
+        #[cfg(patched_librespot)]
+        let uri = librespot_playback::local_file::local_file_uri(path)?.to_uri();
+        #[cfg(not(patched_librespot))]
+        let uri = create_local_file_lookup(&[path.parent()?.to_path_buf()])
+            .iter()
+            .find_map(|(uri, found)| (found == path).then(|| uri.to_uri()))?;
+        let (added_at, file_date) = dates(path);
+        song(&uri, added_at, file_date)
+    }
+}
+
 /// The files in the local files folders, found by the `spotify:local:` URI a
 /// playlist lists each by.
 #[derive(Default)]
@@ -185,6 +200,33 @@ impl LocalFiles {
             .player
             .get(&librespot_core::SpotifyUri::from_uri(uri).ok()?)?;
         Some(self.shelved.get(path).map_or(path, PathBuf::as_path))
+    }
+
+    /// The song listed for the file at `path`.
+    pub fn song_at(&self, path: &Path) -> Option<&LocalSong> {
+        let (uri, _) = self.exact.iter().find(|(_, file)| *file == path)?;
+        self.songs.iter().find(|song| song.track.uri == *uri)
+    }
+
+    /// These files alone, for the player to find in the folders they are in.
+    pub fn of(songs: Vec<(PathBuf, LocalSong)>) -> Self {
+        let folders = songs
+            .iter()
+            .filter_map(|(path, _)| path.parent())
+            // A whole drive holds folders that do not open: a scan sorts that
+            // out, and the player waits for it.
+            .filter(|folder| folder.parent().is_some())
+            .map(Path::to_path_buf)
+            .collect();
+        let exact = songs
+            .iter()
+            .map(|(path, song)| (song.track.uri.clone(), path.clone()))
+            .collect();
+        let songs = songs.into_iter().map(|(_, song)| song).collect();
+        Self {
+            player_folders: outermost(folders),
+            ..Self::listed(exact, LocalFileLookup::default(), songs)
+        }
     }
 
     pub fn songs(&self) -> &[LocalSong] {
@@ -687,7 +729,7 @@ fn is_dull(name: &OsStr) -> bool {
         .any(|dull| name.eq_ignore_ascii_case(dull))
 }
 
-fn is_audio(path: &Path) -> bool {
+pub(crate) fn is_audio(path: &Path) -> bool {
     path.extension()
         .and_then(OsStr::to_str)
         .is_some_and(|extension| {
@@ -1161,6 +1203,21 @@ mod tests {
         assert_eq!(LocalFiles::decode(&text, &more).unwrap().len(), 1);
         assert!(LocalFiles::decode(&text, &more[..1]).is_none());
         assert!(LocalFiles::decode("{", &folders).is_none());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// One file alone reads as the scan of its folder does.
+    #[test]
+    fn a_single_file_is_the_song_a_scan_finds() {
+        let root = folder("single");
+        let path = root.join("music/one.mp3");
+        put_song(&path, "Um", "Zé", "B");
+        let files = scan(&[root.join("music")], &root.join("shelf"));
+        assert_eq!(LocalSong::read(&path).as_ref(), files.song_at(&path));
+        assert_eq!(files.song_at(&path).unwrap().track.name, "Um");
+        assert!(LocalSong::read(&root.join("gone.mp3")).is_none());
+        let alone = LocalFiles::of(vec![(path.clone(), LocalSong::read(&path).unwrap())]);
+        assert_playable(&alone);
         let _ = std::fs::remove_dir_all(root);
     }
 

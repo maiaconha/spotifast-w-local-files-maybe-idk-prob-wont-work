@@ -269,6 +269,13 @@ filter it like a playlist, and drag its songs into one. You can move or unpin
 it like any other row. WAV and M4A need a build made with
 `contrib/librespot/build.sh`.
 
+Right-click a local song and choose **Open file location** to see its file in
+the file manager. Drag files from there into an open playlist you can edit: the
+line between rows marks where they go. Clear filters and sorting first. Spotify
+keeps only the title, artist, album and length, never the audio, so the song
+plays only where the file is. The folder of a file from elsewhere is added to
+your sources.
+
 **Settings > Library preferences** chooses where it looks. Your Downloads and
 music folders are there from the start, each with its own switch, and **Add a
 source** adds as many folders as you like, a whole drive included. Subfolders

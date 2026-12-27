@@ -3806,6 +3806,12 @@ impl App {
                     result,
                 } => self.handle_proxy_applied(request, config, result),
                 Event::Error(message) => self.toast_error(message),
+                Event::DroppedFilesRead {
+                    playlist_id,
+                    position,
+                    songs,
+                    unread,
+                } => self.dropped_files_read(playlist_id, position, songs, unread),
                 Event::FolderNotOpened { folder, error } => self.folder_not_opened(&folder, &error),
                 Event::Rootlist { result } => match result {
                     Ok(rootlist) => {
@@ -15564,6 +15570,19 @@ impl App {
         });
     }
 
+    /// Copies songs into an editable playlist before the row at `position`.
+    fn apply_insert(&mut self, playlist_id: String, position: u32, items: Vec<PlayableItem>) {
+        let name = self
+            .playlist_pages
+            .get(&playlist_id)
+            .and_then(|page| page.playlist.get())
+            .filter(|playlist| self.can_edit_playlist(playlist))
+            .map(|playlist| playlist.name.clone());
+        if let Some(name) = name {
+            self.request_playlist_add(playlist_id, name, items, Some(position));
+        }
+    }
+
     /// Appends the songs linked in pasted text to an editable playlist.
     /// Songs this app already knows add their rows at once; the rest are
     /// asked of Spotify first, so that every row has its name.
@@ -16309,17 +16328,12 @@ impl App {
                 playlist_id,
                 position,
                 items,
-            } => {
-                let name = self
-                    .playlist_pages
-                    .get(&playlist_id)
-                    .and_then(|page| page.playlist.get())
-                    .filter(|playlist| self.can_edit_playlist(playlist))
-                    .map(|playlist| playlist.name.clone());
-                if let Some(name) = name {
-                    self.request_playlist_add(playlist_id, name, items, Some(position));
-                }
-            }
+            } => self.apply_insert(playlist_id, position, items),
+            Action::InsertFilesInPlaylist {
+                playlist_id,
+                position,
+                files,
+            } => self.insert_files(playlist_id, position, files),
             Action::ConfirmAddToPlaylist {
                 playlist_id,
                 playlist_name,
@@ -16635,6 +16649,7 @@ impl App {
                 hidden,
             } => self.set_hidden_in_playlist(playlist_uri, track_uri, hidden),
             Action::RefreshQueue => self.refresh_queue(true),
+            Action::ShowLocalFile(uri) => self.show_local_file(&uri),
             Action::CopyLink(uri) => {
                 if let Some(url) = util::open_spotify_url(&uri) {
                     ctx.copy_text(url);
@@ -43280,6 +43295,58 @@ mod tests {
                 .collect(),
             ..Default::default()
         };
+    }
+
+    /// A file dropped on a playlist becomes a row there, plays from where it
+    /// is, and brings its folder along only when none in use holds it.
+    #[test]
+    fn a_dropped_file_joins_the_playlist_and_the_local_files() {
+        let mut app = headless_app();
+        app.backend.set_offline(true);
+        local_folders(&mut app, &["/music"]);
+        app.playlist_pages.insert(
+            "target".into(),
+            PlaylistPage {
+                playlist: Loadable::Loaded(Playlist {
+                    id: "target".into(),
+                    name: "Target".into(),
+                    collaborative: true,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+        );
+        let song = |title: &str, path: &str| {
+            let uri = format!("spotify:local:A:B:{title}:60");
+            let files = LocalFiles::from(HashMap::from([(uri, path.into())]));
+            (std::path::PathBuf::from(path), files.songs()[0].clone())
+        };
+        app.dropped_files_read(
+            "target".into(),
+            1,
+            vec![
+                song("In", "/music/sub/in.wav"),
+                song("Out", "/else/out.m4a"),
+            ],
+            0,
+        );
+        let folders = app.local_sources();
+        assert_eq!(folders, ["/music", "/else"].map(std::path::PathBuf::from));
+        let file = app.local_file("spotify:local:A:B:Out:60");
+        assert_eq!(file, Some(std::path::Path::new("/else/out.m4a")));
+        assert!(app.local_file("spotify:local:A:B:In:60").is_some());
+
+        // A folder switched off is switched on, not listed twice.
+        app.settings.local_files.folders[1].on = false;
+        app.dropped_files_read("target".into(), 0, vec![song("Out", "/else/out.m4a")], 0);
+        assert_eq!(app.settings.local_files.folders.len(), 2);
+        assert!(app.settings.local_files.folders[1].on);
+
+        // Nothing readable: a word about it, and no new folder.
+        let toasts = app.toasts.len();
+        app.dropped_files_read("target".into(), 0, Vec::new(), 1);
+        assert_eq!(app.toasts.len(), toasts + 1);
+        assert_eq!(app.local_sources().len(), 2);
     }
 
     /// What a scan of `folders` finds: `songs` titles, each in the first

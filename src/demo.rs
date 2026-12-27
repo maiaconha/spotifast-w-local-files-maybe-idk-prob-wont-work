@@ -13755,6 +13755,122 @@ mod tests {
         }
     }
 
+    /// Files from the file manager drop between the rows, only where the rows
+    /// are the playlist's own.
+    #[test]
+    fn dropped_files_go_where_they_are_dropped() {
+        #[derive(Debug)]
+        struct File(std::path::PathBuf);
+        impl egui::DroppedFile for File {
+            fn path(&self) -> &std::path::Path {
+                &self.0
+            }
+            fn bytes(&self) -> Result<Vec<u8>, String> {
+                Err("not read here".into())
+            }
+        }
+        for (editable, filter) in [(true, ""), (false, ""), (true, "Target")] {
+            let (ctx, mut app) = accessible_app("file-drop-target");
+            let rows: Vec<_> = (0..3)
+                .map(|n| {
+                    let mut song = track(n);
+                    song.name = format!("Target {n}");
+                    song.uri = format!("spotify:track:target{n}");
+                    (PlayableItem::Track(song), None, None)
+                })
+                .collect();
+            let mut draw = |app: &mut App, input: egui::RawInput| {
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(760.0, 620.0),
+                    )),
+                    ..input
+                };
+                let mut output = ctx.run_ui(input, |ui| {
+                    crate::ui::collection::table(
+                        app,
+                        ui,
+                        crate::ui::collection::Table {
+                            pagination: None,
+                            items: &rows,
+                            row_offset: 0,
+                            context: crate::model::RowContext::Context {
+                                uri: "spotify:playlist:pl1".into(),
+                                editable_playlist: editable.then(|| ("pl1".into(), None)),
+                            },
+                            editable_playlist_name: editable.then_some("Demo playlist"),
+                            show_album: false,
+                            show_cover: true,
+                            show_added: false,
+                            show_added_by: false,
+                            show_plays: false,
+                            page: Page::Playlist("pl1".into()),
+                            loading: false,
+                            error: None,
+                            can_load_more: false,
+                            filter,
+                            items_revision: 0,
+                            plays_shown_rows: false,
+                        },
+                    );
+                });
+                output.textures_delta.clear();
+                output.platform_output.accesskit_update.unwrap()
+            };
+            draw(&mut app, Default::default());
+            let tree = draw(&mut app, Default::default());
+            let row = tree.nodes.iter().find(|(_, node)| {
+                node.label()
+                    .is_some_and(|label| label.starts_with("Play Target 2,"))
+            });
+            let bounds = row.unwrap().1.bounds().unwrap();
+            let at = egui::pos2(bounds.x0 as f32 + 140.0, bounds.y0 as f32 + 2.0);
+            app.actions.clear();
+            draw(
+                &mut app,
+                egui::RawInput {
+                    events: vec![egui::Event::PointerMoved(at)],
+                    hovered_files: vec![egui::HoveredFile {
+                        path: Some("/new/a.wav".into()),
+                        ..Default::default()
+                    }],
+                    ..Default::default()
+                },
+            );
+            assert!(app.actions.is_empty(), "held files are not added yet");
+            let dropped = ["/new/a.wav", "/new/cover.jpg", "/new/b.M4A"];
+            draw(
+                &mut app,
+                egui::RawInput {
+                    dropped_files: dropped
+                        .map(|path| std::sync::Arc::new(File(path.into())) as _)
+                        .to_vec(),
+                    ..Default::default()
+                },
+            );
+            let taken: Vec<_> = app
+                .actions
+                .iter()
+                .filter_map(|action| match action {
+                    Action::InsertFilesInPlaylist {
+                        playlist_id,
+                        position,
+                        files,
+                    } => Some((playlist_id.as_str(), *position, files.clone())),
+                    _ => None,
+                })
+                .collect();
+            if editable && filter.is_empty() {
+                let songs = vec!["/new/a.wav".into(), "/new/b.M4A".into()];
+                assert_eq!(taken, [("pl1", 2, songs)]);
+            } else {
+                assert!(taken.is_empty(), "{editable} {filter}");
+            }
+            app.backend.shutdown();
+        }
+    }
+
     #[test]
     fn dragging_at_playlist_edges_reaches_rows_beyond_the_viewport() {
         for compact in [false, true] {

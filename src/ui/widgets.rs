@@ -1554,6 +1554,17 @@ fn item_menu_at(
     {
         app.actions.push(Action::CopyLink(uri.clone()));
     }
+    if app.local_file(&uri).is_some()
+        && menu_item(
+            ui,
+            &palette,
+            Some(Icon::Folder),
+            // Translators: Shows a song's file in the computer's file manager.
+            &gettext(locale, "Open file location"),
+        )
+    {
+        app.actions.push(Action::ShowLocalFile(uri.clone()));
+    }
     if let PlayableItem::Track(track) = item {
         let artists = track.artist_names();
         let has_title = !track.name.is_empty();
@@ -3040,14 +3051,20 @@ pub(crate) fn row_clicks(
 /// Scroll the enclosing list while a held drag approaches its visible edges.
 /// Call only from a list that accepts the current payload.
 pub(crate) fn scroll_during_drag(ui: &Ui) {
-    let viewport = ui.clip_rect();
     let Some(pos) = ui.ctx().pointer_hover_pos() else {
         return;
     };
-    if !ui.is_enabled()
-        || !ui.rect_contains_pointer(viewport)
-        || !ui.input(|input| input.focused && input.pointer.primary_down())
+    if ui.rect_contains_pointer(ui.clip_rect())
+        && ui.input(|input| input.focused && input.pointer.primary_down())
     {
+        scroll_near_edges(ui, pos);
+    }
+}
+
+/// Scrolls the enclosing list for something held at `pos`.
+pub(crate) fn scroll_near_edges(ui: &Ui, pos: egui::Pos2) {
+    let viewport = ui.clip_rect();
+    if !ui.is_enabled() || !viewport.contains(pos) {
         return;
     }
     let edge = 48.0_f32.min(viewport.height() / 2.0);

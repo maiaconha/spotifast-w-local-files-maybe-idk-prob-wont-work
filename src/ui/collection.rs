@@ -1832,9 +1832,15 @@ fn table_contents(app: &mut App, ui: &mut egui::Ui, table: Table<'_>) {
         } else {
             0.0
         };
+    // Files from the file manager drop between the rows as songs do.
+    let files = move_playlist
+        .as_ref()
+        .filter(|_| app.dialog.is_none())
+        .and_then(|_| crate::file_drag::songs(ui.ctx()));
     let move_slot = move_playlist.as_ref().and_then(|playlist_id| {
         let held = egui::DragAndDrop::payload::<DragTrack>(ui.ctx());
         if held.is_none()
+            && files.is_none()
             && !egui::DragAndDrop::has_payload_of_type::<crate::model::DragAlbum>(ui.ctx())
         {
             return None;
@@ -1845,12 +1851,13 @@ fn table_contents(app: &mut App, ui: &mut egui::Ui, table: Table<'_>) {
         {
             return None;
         }
-        if !ui.rect_contains_pointer(ui.clip_rect()) {
+        if files.is_none() && !ui.rect_contains_pointer(ui.clip_rect()) {
             return None;
         }
-        let pos = ui
-            .ctx()
-            .pointer_latest_pos()
+        let pos = files
+            .as_ref()
+            .map(|files| files.pos)
+            .or_else(|| ui.ctx().pointer_latest_pos())
             .filter(|pos| ui.clip_rect().contains(*pos))?;
         let row = (pos.y - list_top) / row_height;
         // The blank space after the final row accepts an append, including
@@ -2136,6 +2143,9 @@ fn table_contents(app: &mut App, ui: &mut egui::Ui, table: Table<'_>) {
     {
         widgets::scroll_during_drag(ui);
     }
+    if let Some(files) = files.as_ref().filter(|files| files.dropped.is_empty()) {
+        widgets::scroll_near_edges(ui, files.pos);
+    }
     if let Some(arrived) = arrived {
         ui.scroll_with_delta_animation(
             vec2(0.0, -arrived * row_height),
@@ -2203,7 +2213,9 @@ fn table_contents(app: &mut App, ui: &mut egui::Ui, table: Table<'_>) {
             y,
             egui::Stroke::new(2.0, palette.accent),
         );
-        if ui.input(|input| input.pointer.button_released(egui::PointerButton::Primary))
+        let dropped = files.map(|files| files.dropped).unwrap_or_default();
+        if (!dropped.is_empty()
+            || ui.input(|input| input.pointer.button_released(egui::PointerButton::Primary)))
             && let Some(playlist_id) = move_playlist
         {
             let to = if finite.is_some() {
@@ -2211,7 +2223,13 @@ fn table_contents(app: &mut App, ui: &mut egui::Ui, table: Table<'_>) {
             } else {
                 table.row_offset.saturating_add(slot as u32)
             };
-            if egui::DragAndDrop::has_payload_of_type::<DragTrack>(ui.ctx())
+            if !dropped.is_empty() {
+                app.actions.push(Action::InsertFilesInPlaylist {
+                    playlist_id,
+                    position: to,
+                    files: dropped,
+                });
+            } else if egui::DragAndDrop::has_payload_of_type::<DragTrack>(ui.ctx())
                 && let Some(track) = egui::DragAndDrop::take_payload::<DragTrack>(ui.ctx())
             {
                 // The slot is Spotify's insert_before, exactly what the

@@ -122,9 +122,28 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     modals(app, ctx);
     update::show(app, ctx);
     widgets::drag_ghost(ctx, &app.palette, app.locale);
+    refuse_dropped_files(app, ctx);
     toasts(app, ctx, theme::PLAYER_BAR_HEIGHT + 16.0);
     caption_buttons(ui, &app.palette, app.locale);
     fastframe_titlebar::resize(ui);
+}
+
+/// Files dropped where no playlist took them get an answer, not silence.
+fn refuse_dropped_files(app: &mut App, ctx: &Context) {
+    let taken = app
+        .actions
+        .iter()
+        .any(|action| matches!(action, Action::InsertFilesInPlaylist { .. }));
+    let files: Vec<std::path::PathBuf> = ctx.input(|input| {
+        let files = input.raw.dropped_files.iter();
+        files
+            .map(|file| file.path().to_path_buf())
+            .filter(|path| !crate::winamp::is_skin_file(path))
+            .collect()
+    });
+    if !taken && !files.is_empty() {
+        app.refuse_dropped_files(files.iter().any(|path| crate::local_files::is_audio(path)));
+    }
 }
 
 /// Everything drawn over the page, whichever view is under it: the device

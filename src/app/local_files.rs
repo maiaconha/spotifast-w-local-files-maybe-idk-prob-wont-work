@@ -9,7 +9,7 @@ use crate::api::PlayRequest;
 use crate::api::models::PlayableItem;
 use crate::backend::{Command, LocalPlayback};
 use crate::i18n::gettext;
-use crate::local_files::{LOCAL_FILES_URI, LocalFiles, StandardFolders, is_local};
+use crate::local_files::{LOCAL_FILES_URI, LocalFiles, LocalSong, StandardFolders, is_local};
 use crate::model::Page;
 use crate::player::EngineConfig;
 use crate::settings::LocalFilesSettings;
@@ -346,6 +346,99 @@ impl App {
             uri: context_uri,
             shuffle: self.shuffle_wanted.then_some(true),
             at: Instant::now(),
+        });
+    }
+
+    /// Shows the file `uri` plays from in the file manager.
+    pub(super) fn show_local_file(&mut self, uri: &str) {
+        if let Some(file) = self.local_file(uri).map(Path::to_path_buf) {
+            self.backend.send(Command::ShowFile(file));
+        }
+    }
+
+    /// Reads files dropped on a playlist, which then takes their songs.
+    pub(super) fn insert_files(&mut self, playlist_id: String, position: u32, files: Vec<PathBuf>) {
+        self.backend.send(Command::ReadDroppedFiles {
+            playlist_id,
+            position,
+            files,
+            known: self.local_files.clone(),
+        });
+    }
+
+    /// Puts the songs of dropped files into the playlist. Spotify keeps only
+    /// what a song is called, so a file from outside the local files folders
+    /// brings its folder along, or it would never play.
+    pub(super) fn dropped_files_read(
+        &mut self,
+        playlist_id: String,
+        position: u32,
+        songs: Vec<(PathBuf, LocalSong)>,
+        unread: usize,
+    ) {
+        if unread > 0 {
+            self.toast_error(gettext(
+                self.locale,
+                "Only MP3, WAV, M4A and FLAC files can be added",
+            ));
+        }
+        let editable = self
+            .playlist_pages
+            .get(&playlist_id)
+            .and_then(|page| page.playlist.get())
+            .is_some_and(|playlist| self.can_edit_playlist(playlist));
+        if songs.is_empty() || !editable {
+            return;
+        }
+        let sources = self.local_sources();
+        let mut outside: Vec<PathBuf> = Vec::new();
+        for folder in songs.iter().filter_map(|(path, _)| path.parent()) {
+            let read = sources.iter().chain(&outside);
+            if !read.into_iter().any(|source| folder.starts_with(source)) {
+                outside.push(folder.to_path_buf());
+            }
+        }
+        if !outside.is_empty() {
+            let standard = self.standard_folders.clone();
+            self.change_local_files(|settings| {
+                for folder in &outside {
+                    settings.add(folder, &standard);
+                }
+            });
+            for folder in outside {
+                self.toast(
+                    // Translators: {folder} is the path of a folder now read for local files.
+                    gettext(self.locale, "{folder} was added to your local files")
+                        .replace("{folder}", &folder.display().to_string()),
+                );
+            }
+        }
+        let items = songs
+            .iter()
+            .map(|(_, song)| PlayableItem::Track(song.track.clone()))
+            .collect();
+        // Listed now, so that they play before the folders are read again.
+        let dropped = LocalFiles::of(songs);
+        let joined = match &self.local_files {
+            Some(files) => files.joined(&dropped),
+            None => Some(dropped),
+        };
+        if let Some(joined) = joined {
+            self.local_files = Some(Arc::new(joined));
+            self.local_scan.came_back = true;
+        }
+        self.apply_insert(playlist_id, position, items);
+    }
+
+    /// Says where files can be dropped, when these were dropped elsewhere.
+    pub(crate) fn refuse_dropped_files(&mut self, songs: bool) {
+        self.toast(if songs {
+            gettext(
+                self.locale,
+                "Drop files between the songs of a playlist you can edit, with no filter or sorting",
+            )
+        } else {
+            gettext(self.locale, "Only MP3, WAV, M4A and FLAC files can be added")
         });
     }
 

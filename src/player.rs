@@ -49,6 +49,7 @@ pub struct EngineConfig {
     pub device_name: String,
     pub bitrate_kbps: u16,
     pub normalisation: bool,
+    pub match_soloist_volume: bool,
     pub autoplay: bool,
     pub gapless: bool,
     /// The saved output, an id or an older build's name (`crate::sink::Saved`).
@@ -292,6 +293,9 @@ impl LoadSpec {
 #[derive(Clone, Debug, PartialEq)]
 pub enum PlayerCommand {
     Toggle,
+    Pause,
+    /// Pause and yield the Connect device when switching to Soloist.
+    Release,
     Next,
     Previous,
     /// Remove manually queued tracks and keep context tracks.
@@ -578,6 +582,21 @@ impl KeptPlayer {
         self.player.stop();
     }
 
+    /// An explicit pause must not turn a delayed second click into Play.
+    pub fn pause(&self) -> bool {
+        let mut state = lock(&self.state);
+        if !state.is_active() {
+            return false;
+        }
+        if state.playback != Playback::Paused {
+            state.position_ms = state.position_now();
+            state.position_at = None;
+            state.playback = Playback::Paused;
+            self.player.pause();
+        }
+        true
+    }
+
     /// Pauses the song or plays it again, while there is no session to ask.
     /// False when it has no song left to pause or play.
     pub fn toggle(&self) -> bool {
@@ -834,7 +853,11 @@ impl Engine {
         // top quarter. The cubic curve reaches -16 dB at the middle and -7 dB
         // at three quarters, spreading the useful range across the slider.
         let mixer = mixer_builder(MixerConfig {
-            volume_ctrl: VolumeCtrl::Cubic(VolumeCtrl::DEFAULT_DB_RANGE),
+            volume_ctrl: if config.match_soloist_volume {
+                VolumeCtrl::Linear
+            } else {
+                VolumeCtrl::Cubic(VolumeCtrl::DEFAULT_DB_RANGE)
+            },
             ..MixerConfig::default()
         })
         .context("unable to create the mixer")?;
@@ -1109,16 +1132,21 @@ impl Engine {
     }
 
     pub fn command(&self, command: PlayerCommand) -> Result<()> {
-        if matches!(command, PlayerCommand::Load(_) | PlayerCommand::Transfer) {
+        if matches!(
+            command,
+            PlayerCommand::Load(_) | PlayerCommand::Transfer | PlayerCommand::Release
+        ) {
             // Something else chosen replaces the song a dropped session left.
             self.stop_carrying();
         }
-        if command == PlayerCommand::Toggle {
+        if matches!(command, PlayerCommand::Toggle | PlayerCommand::Pause) {
             let held = {
                 let mut state = lock(&self.state);
                 let watch = lock(&self.watch);
                 (watch.stalled || watch.reloading.is_some()).then(|| {
-                    toggle_held(&mut state);
+                    if command == PlayerCommand::Toggle || state.playback != Playback::Paused {
+                        toggle_held(&mut state);
+                    }
                     state.clone()
                 })
             };
@@ -1144,6 +1172,8 @@ impl Engine {
         let spirc = &self.spirc;
         match command {
             PlayerCommand::Toggle => spirc.play_pause()?,
+            PlayerCommand::Pause => spirc.pause()?,
+            PlayerCommand::Release => spirc.disconnect(true)?,
             PlayerCommand::Next => spirc.next()?,
             PlayerCommand::Previous => {
                 let state = spirc.watch_player_state();
@@ -1268,6 +1298,27 @@ fn command_interrupts_audio(state: &LocalState, command: &PlayerCommand) -> bool
         )
 }
 
+/// The gain Soloist itself applies at a source volume percent: 0.5 dB per
+/// percent down to 10%, then a linear fade to silence.
+pub(crate) fn soloist_gain(volume: u8) -> f64 {
+    let volume = f64::from(volume.min(100));
+    if volume >= 10.0 {
+        10_f64.powf((volume - 100.0) / 40.0)
+    } else {
+        volume / 10.0 * 10_f64.powf(-90.0 / 40.0)
+    }
+}
+
+/// Keep the slider and Connect volume linear. Only the sink and limiter
+/// need the gain of the matching Soloist source level.
+struct SoloistVolume(Box<dyn VolumeGetter + Send>);
+
+impl VolumeGetter for SoloistVolume {
+    fn attenuation_factor(&self) -> f64 {
+        soloist_gain((self.0.attenuation_factor() * 100.0).round() as u8)
+    }
+}
+
 /// Builds the audio sink and chooses where volume is applied.
 ///
 /// The default sink opens the device on playback and reports errors instead
@@ -1305,10 +1356,18 @@ fn sink_builder(
             id: id.as_str().to_string(),
         });
     });
-    let volume = mixer.get_soft_volume();
+    let output_volume = || -> Box<dyn VolumeGetter + Send> {
+        let raw = mixer.get_soft_volume();
+        if config.match_soloist_volume {
+            Box::new(SoloistVolume(raw))
+        } else {
+            raw
+        }
+    };
+    let volume = output_volume();
     // The output applies volume to queued audio. The wrapper reads the same
     // value to calculate the pre-volume limiter ceiling.
-    let ceiling = mixer.get_soft_volume();
+    let ceiling = output_volume();
     (
         Box::new(move || {
             let sink = Box::new(
@@ -1852,7 +1911,14 @@ fn local_track(item: &AudioItem) -> LocalTrack {
         .map(|cover| cover.url.clone());
     LocalTrack {
         uri: item.uri.clone(),
-        title: item.name.clone(),
+        title: match &item.unique_fields {
+            // A file with no title tag goes by its file's name.
+            UniqueFields::Local { path, .. } if item.name.trim().is_empty() => path
+                .file_stem()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            _ => item.name.clone(),
+        },
         artists,
         album,
         art_url,
@@ -2666,6 +2732,116 @@ mod tests {
         assert_eq!(RepeatMode::Context.api_name(), "context");
     }
 
+    // tone.mp3 is a four-second generated 440 Hz sine, stereo at 44.1 kHz.
+    // The patched player polls commands on the decoder thread. Cross several Tokio
+    // scheduling budgets without an idle gap and check that Pause beats EOF.
+    #[cfg(patched_librespot)]
+    #[tokio::test]
+    async fn local_seek_bursts_pause_before_eof_and_another_file_can_start() {
+        use librespot_playback::{
+            audio_backend::SinkResult, convert::Converter, decoder::AudioPacket,
+            local_file::create_local_file_lookup,
+        };
+        // Hold just the first output packet until every command is queued.
+        // No physical audio device, Spotify login or clock-based pacing.
+        struct Output(Option<std::sync::mpsc::Receiver<()>>);
+        impl Sink for Output {
+            fn write(&mut self, _: AudioPacket, _: &mut Converter) -> SinkResult<()> {
+                if let Some(start) = self.0.take() {
+                    let _ = start.recv_timeout(Duration::from_secs(10));
+                }
+                Ok(())
+            }
+        }
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let folders = vec![
+            root.join("src/testdata/seek"),
+            root.join("target/librespot-patched/playback/src/decoder/testdata"),
+        ];
+        let files = create_local_file_lookup(&folders);
+        let uri = |name: &str| {
+            files
+                .iter()
+                .find(|(_, path)| path.ends_with(name))
+                .unwrap()
+                .0
+                .clone()
+        };
+        let first = uri("tone.mp3");
+        let second = uri("stereo-44100.flac");
+        let (start, wait) = std::sync::mpsc::channel();
+        let player = Player::new(
+            PlayerConfig {
+                local_file_directories: folders,
+                ..Default::default()
+            },
+            Session::new(Default::default(), None),
+            Box::new(NoOpVolume),
+            move || Box::new(Output(Some(wait))),
+        );
+        let mut events = player.get_player_event_channel();
+        player.load(first.clone(), true, 0);
+        tokio::time::timeout(Duration::from_secs(15), async {
+            let mut started = false;
+            let mut paused = false;
+            let mut seeks = 0;
+            while let Some(event) = events.recv().await {
+                match event {
+                    PlayerEvent::Playing { track_id, .. } if track_id == first && !started => {
+                        started = true;
+                        for n in 0..160u16 {
+                            player.seek(100);
+                            player.seek(300 + u32::from(n % 8) * 100);
+                            // A non-seek bounds each burst.
+                            player.emit_volume_changed_event(n);
+                        }
+                        player.pause();
+                        start.send(()).unwrap();
+                    }
+                    PlayerEvent::Seeked { track_id, .. } => {
+                        assert_eq!(track_id, first);
+                        seeks += 1;
+                    }
+                    PlayerEvent::Paused { track_id, .. } => {
+                        assert_eq!(track_id, first);
+                        assert_eq!(seeks, 160);
+                        paused = true;
+                        player.load(second.clone(), true, 0);
+                    }
+                    PlayerEvent::Playing { track_id, .. } if paused => {
+                        assert_eq!(track_id, second);
+                        player.stop();
+                        return;
+                    }
+                    PlayerEvent::EndOfTrack { .. } => panic!("commands waited until EOF"),
+                    PlayerEvent::Unavailable { .. } => panic!("fixture could not be loaded"),
+                    _ => {}
+                }
+            }
+            panic!("player stopped before switching files");
+        })
+        .await
+        .expect("local player did not answer");
+    }
+
+    #[test]
+    fn windows_local_output_tracks_the_soloist_slider() {
+        struct Level(f64);
+        impl VolumeGetter for Level {
+            fn attenuation_factor(&self) -> f64 {
+                self.0
+            }
+        }
+        for percent in 0..=100u8 {
+            let level = f64::from(crate::app::percent_to_volume(percent)) / f64::from(u16::MAX);
+            assert_eq!(
+                SoloistVolume(Box::new(Level(level))).attenuation_factor(),
+                soloist_gain(percent)
+            );
+        }
+        assert!((20.0 * soloist_gain(40).log10() + 30.0).abs() < 0.001);
+    }
+
     #[test]
     fn device_id_is_stable_hex() {
         let config = EngineConfig {
@@ -2675,6 +2851,7 @@ mod tests {
             device_name: "Spotifast".into(),
             bitrate_kbps: 320,
             normalisation: false,
+            match_soloist_volume: false,
             autoplay: true,
             gapless: true,
             audio_device: None,

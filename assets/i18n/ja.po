@@ -6,7 +6,7 @@ msgstr ""
 "Project-Id-Version: Spotifast\n"
 "Report-Msgid-Bugs-To: https://github.com/crmne/spotifast/issues/new?"
 "template=translation.yml\n"
-"POT-Creation-Date: 2026-12-25 20:33+0000\n"
+"POT-Creation-Date: 2026-12-27 18:08+0000\n"
 "PO-Revision-Date: 2026-09-09 13:30+0000\n"
 "Last-Translator: Spotifast contributors\n"
 "Language-Team: Japanese\n"
@@ -1365,9 +1365,11 @@ msgid "Delete “{name}”"
 msgstr "「{name}」を削除"
 
 #: src/ui/settings.rs:399
-msgid "Songs in its subfolders are found too. MP3 and FLAC files play."
+msgid ""
+"Songs in its subfolders are found too. MP3, WAV, M4A and FLAC files play."
 msgstr ""
-"サブフォルダー内の曲も見つかります。MP3とFLACのファイルを再生できます。"
+"サブフォルダー内の曲も見つかります。MP3、WAV、M4A、FLACのファイルを再生できま"
+"す。"
 
 #. Translators: {count} is a number of songs found in the folders on this computer.
 #: src/ui/settings.rs:408
@@ -2384,7 +2386,7 @@ msgstr "システム"
 msgid "Files from your computer"
 msgstr "このコンピューターのファイル"
 
-#: src/ui/local_files.rs:150 src/app/local_files.rs:305
+#: src/ui/local_files.rs:150 src/app/local_files.rs:315
 msgid "No songs in your local files yet"
 msgstr "ローカルファイルにはまだ曲がありません"
 
@@ -2393,10 +2395,11 @@ msgid "Choose the folders to look in, in Settings under Library preferences."
 msgstr "検索するフォルダーは、設定の「ライブラリの設定」で選べます。"
 
 #: src/ui/local_files.rs:159
-msgid "Your folders hold no MP3 or FLAC files. Add another in Settings."
+msgid ""
+"Your folders hold no MP3, WAV, M4A or FLAC files. Add another in Settings."
 msgstr ""
-"フォルダーにMP3またはFLACのファイルがありません。設定で別のフォルダーを追加し"
-"てください。"
+"フォルダーにMP3、WAV、M4A、FLACのファイルがありません。設定で別のフォルダーを"
+"追加してください。"
 
 #: src/ui/soloist.rs:131 src/ui/dialogs.rs:65
 msgid "Not now"
@@ -2807,14 +2810,14 @@ msgstr "コンピレーション"
 msgid "Appears On"
 msgstr "参加作品"
 
-#: src/app/local_files.rs:352
+#: src/app/local_files.rs:362
 msgid ""
 "Soloist can't play local files. Choose Spotifast's own player in Settings"
 msgstr ""
 "Soloistではローカルファイルを再生できません。設定でSpotifast独自のプレーヤー"
 "を選んでください"
 
-#: src/app/local_files.rs:357
+#: src/app/local_files.rs:367
 msgid "Local files play only on this computer. Choose it in the device list"
 msgstr ""
 "ローカルファイルはこのコンピューターでのみ再生できます。デバイス一覧で選んで"

@@ -223,7 +223,7 @@ librespot provides:
   playback session. Sonos receivers are discovered on the local network;
   the Web API alone cannot start or control them.
 - Songs and podcast episodes.
-- Local files: the MP3 and FLAC files in the folders chosen in Settings and
+- Local files: the MP3, FLAC, WAV and M4A files in the folders chosen in Settings and
   their subfolders, from the Local Files page or a playlist that lists them.
   Spotify has no part in the page: Spotifast reads the folders itself, going
   past any subfolder the computer does not let it open. librespot's own search
@@ -234,7 +234,7 @@ librespot provides:
   takes no links.
   In a playlist, Spotify keeps only a local file's artist,
   album, title and length, so the player matches each `spotify:local:` entry
-  to the MP3 or FLAC file whose tags and length give the same.
+  to the file whose tags and length give the same.
   Without an exact match it takes the one file that differs only in blanks
   around a name or by a second of length, and never picks between several.
   A file without a title goes by its file name. When nothing matches, the log
@@ -242,6 +242,10 @@ librespot provides:
   Files at any sample rate from 8 to 384 kHz play, mono and surround
   included: librespot resamples them to 44.1 kHz stereo
   ([librespot#1840](https://github.com/librespot-org/librespot/pull/1840)).
+  WAV and M4A (AAC and Apple Lossless) files need a small change to librespot,
+  kept in `contrib/librespot/wav-m4a.patch`: its search passes over them, and
+  its decoder wants a channel count that M4A gives only with the first packet.
+  A build without the patch leaves those files out.
   New files show up while Spotifast runs. The player reads its folders only
   when it starts, so it restarts once to play a file added since. See
   [issue #3](https://github.com/crmne/spotifast/issues/3). Spotify's queue
@@ -290,8 +294,8 @@ The Web API and librespot do not provide these features:
   Its API does not report the delivered format or expose raw audio for
   Spotifast's equalizer and visualisers. The Linux integration uses a private
   PipeWire audio route instead. Spotifast does not bypass DRM.
-- **MP4 and M4P local files.** Spotify's own app lists them. librespot finds
-  them but cannot decode their AAC audio, so Spotifast leaves them out.
+- **MP4 and M4P local files.** Spotify's own app lists them. Most MP4 files are
+  videos and M4P files are encrypted, so Spotifast leaves both out.
 - **Local files on other computers or phones.** Spotify keeps only their
   names, so they cannot be played here, nor files here on another device.
 - **Liking a local file, or its radio.** Neither the Web API nor the session

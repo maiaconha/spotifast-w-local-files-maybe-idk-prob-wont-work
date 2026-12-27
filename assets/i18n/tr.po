@@ -6,7 +6,7 @@ msgstr ""
 "Project-Id-Version: Spotifast\n"
 "Report-Msgid-Bugs-To: https://github.com/crmne/spotifast/issues/new?"
 "template=translation.yml\n"
-"POT-Creation-Date: 2026-12-25 20:33+0000\n"
+"POT-Creation-Date: 2026-12-27 18:08+0000\n"
 "PO-Revision-Date: 2026-10-02 20:30+0300\n"
 "Last-Translator: Barış Berke Çetin <brsberkectn@gmail.com>\n"
 "Language-Team: Turkish\n"
@@ -1374,8 +1374,11 @@ msgid "Delete “{name}”"
 msgstr "“{name}” ayarını sil"
 
 #: src/ui/settings.rs:399
-msgid "Songs in its subfolders are found too. MP3 and FLAC files play."
-msgstr "Alt klasörlerdeki şarkılar da bulunur. MP3 ve FLAC dosyaları çalınır."
+msgid ""
+"Songs in its subfolders are found too. MP3, WAV, M4A and FLAC files play."
+msgstr ""
+"Alt klasörlerdeki şarkılar da bulunur. MP3, WAV, M4A ve FLAC dosyaları "
+"çalınır."
 
 #. Translators: {count} is a number of songs found in the folders on this computer.
 #: src/ui/settings.rs:408
@@ -2404,7 +2407,7 @@ msgstr "Sistem"
 msgid "Files from your computer"
 msgstr "Bilgisayarınızdaki dosyalar"
 
-#: src/ui/local_files.rs:150 src/app/local_files.rs:305
+#: src/ui/local_files.rs:150 src/app/local_files.rs:315
 msgid "No songs in your local files yet"
 msgstr "Yerel dosyalarınızda henüz şarkı yok"
 
@@ -2413,10 +2416,11 @@ msgid "Choose the folders to look in, in Settings under Library preferences."
 msgstr "Aranacak klasörleri Ayarlar'da Kitaplık tercihleri altında seçin."
 
 #: src/ui/local_files.rs:159
-msgid "Your folders hold no MP3 or FLAC files. Add another in Settings."
+msgid ""
+"Your folders hold no MP3, WAV, M4A or FLAC files. Add another in Settings."
 msgstr ""
-"Klasörlerinizde MP3 veya FLAC dosyası yok. Ayarlar'dan başka bir klasör "
-"ekleyin."
+"Klasörlerinizde MP3, WAV, M4A veya FLAC dosyası yok. Ayarlar'dan başka bir "
+"klasör ekleyin."
 
 #: src/ui/soloist.rs:131 src/ui/dialogs.rs:65
 msgid "Not now"
@@ -2822,14 +2826,14 @@ msgstr "Derleme"
 msgid "Appears On"
 msgstr "Yer Aldığı Albümler"
 
-#: src/app/local_files.rs:352
+#: src/app/local_files.rs:362
 msgid ""
 "Soloist can't play local files. Choose Spotifast's own player in Settings"
 msgstr ""
 "Soloist yerel dosyaları çalamaz. Ayarlar'da Spotifast'ın kendi oynatıcısını "
 "seçin"
 
-#: src/app/local_files.rs:357
+#: src/app/local_files.rs:367
 msgid "Local files play only on this computer. Choose it in the device list"
 msgstr ""
 "Yerel dosyalar yalnızca bu bilgisayarda çalınır. Cihaz listesinden seçin"

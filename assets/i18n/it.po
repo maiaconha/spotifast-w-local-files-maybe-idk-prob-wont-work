@@ -6,7 +6,7 @@ msgstr ""
 "Project-Id-Version: Spotifast\n"
 "Report-Msgid-Bugs-To: https://github.com/crmne/spotifast/issues/new?"
 "template=translation.yml\n"
-"POT-Creation-Date: 2026-12-25 20:33+0000\n"
+"POT-Creation-Date: 2026-12-27 18:08+0000\n"
 "PO-Revision-Date: 2026-09-09 13:30+0000\n"
 "Last-Translator: Spotifast contributors\n"
 "Language-Team: Italian\n"
@@ -1380,10 +1380,11 @@ msgid "Delete “{name}”"
 msgstr "Elimina “{name}”"
 
 #: src/ui/settings.rs:399
-msgid "Songs in its subfolders are found too. MP3 and FLAC files play."
+msgid ""
+"Songs in its subfolders are found too. MP3, WAV, M4A and FLAC files play."
 msgstr ""
 "Vengono trovati anche i brani nelle sottocartelle. Si possono riprodurre "
-"file MP3 e FLAC."
+"file MP3, WAV, M4A e FLAC."
 
 #. Translators: {count} is a number of songs found in the folders on this computer.
 #: src/ui/settings.rs:408
@@ -2412,7 +2413,7 @@ msgstr "Sistema"
 msgid "Files from your computer"
 msgstr "File dal tuo computer"
 
-#: src/ui/local_files.rs:150 src/app/local_files.rs:305
+#: src/ui/local_files.rs:150 src/app/local_files.rs:315
 msgid "No songs in your local files yet"
 msgstr "Ancora nessun brano nei tuoi file locali"
 
@@ -2423,10 +2424,11 @@ msgstr ""
 "libreria."
 
 #: src/ui/local_files.rs:159
-msgid "Your folders hold no MP3 or FLAC files. Add another in Settings."
+msgid ""
+"Your folders hold no MP3, WAV, M4A or FLAC files. Add another in Settings."
 msgstr ""
-"Le tue cartelle non contengono file MP3 o FLAC. Aggiungine un'altra nelle "
-"Impostazioni."
+"Le tue cartelle non contengono file MP3, WAV, M4A o FLAC. Aggiungine "
+"un'altra nelle Impostazioni."
 
 #: src/ui/soloist.rs:131 src/ui/dialogs.rs:65
 msgid "Not now"
@@ -2833,14 +2835,14 @@ msgstr "Compilation"
 msgid "Appears On"
 msgstr "Appare in"
 
-#: src/app/local_files.rs:352
+#: src/app/local_files.rs:362
 msgid ""
 "Soloist can't play local files. Choose Spotifast's own player in Settings"
 msgstr ""
 "Soloist non può riprodurre i file locali. Scegli il lettore di Spotifast "
 "nelle Impostazioni"
 
-#: src/app/local_files.rs:357
+#: src/app/local_files.rs:367
 msgid "Local files play only on this computer. Choose it in the device list"
 msgstr ""
 "I file locali si riproducono solo su questo computer. Sceglilo nell'elenco "

@@ -2733,7 +2733,9 @@ impl Worker {
                     tokio::task::spawn_blocking(move || {
                         let kept = std::fs::read_to_string(file)
                             .ok()
-                            .and_then(|text| LocalFiles::decode(&text, &folders));
+                            .and_then(|text| LocalFiles::decode(&text, &folders))
+                            .map(|files| files.here(&folders))
+                            .filter(|files| !files.is_empty());
                         if let Some(files) = kept {
                             let _ = events.send(Event::LocalFiles {
                                 folders,
@@ -2777,10 +2779,11 @@ impl Worker {
                         // A drive takes long to walk, and the app may close
                         // before it is done: a longer list than the one kept
                         // is worth keeping meanwhile.
-                        let mut kept = std::fs::read_to_string(&file)
+                        let before = std::fs::read_to_string(&file)
                             .ok()
                             .and_then(|text| LocalFiles::decode(&text, &folders))
-                            .map_or(0, |files| files.len());
+                            .unwrap_or_default();
+                        let mut kept = before.len();
                         let mut kept_at = None::<Instant>;
                         let files = LocalFiles::scan(&folders, &shelf, &stop, |files| {
                             let due = kept_at.is_none_or(|at| at.elapsed() >= LOCAL_FILES_KEPT);
@@ -2799,7 +2802,12 @@ impl Worker {
                             folders.len(),
                             started.elapsed()
                         );
-                        keep(&files);
+                        keep(
+                            files
+                                .with_missing(&before, &folders)
+                                .as_ref()
+                                .unwrap_or(&files),
+                        );
                         send(files, true);
                     });
                 }

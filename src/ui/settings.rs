@@ -396,7 +396,7 @@ fn local_files_status(app: &App) -> String {
     if app.local_sources().is_empty() {
         return gettext(
             locale,
-            "Songs in its subfolders are found too. MP3 and FLAC files play.",
+            "Songs in its subfolders are found too. MP3, WAV, M4A and FLAC files play.",
         )
         .into_owned();
     }

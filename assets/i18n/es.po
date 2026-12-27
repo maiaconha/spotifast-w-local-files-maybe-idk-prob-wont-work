@@ -6,7 +6,7 @@ msgstr ""
 "Project-Id-Version: Spotifast\n"
 "Report-Msgid-Bugs-To: https://github.com/crmne/spotifast/issues/new?"
 "template=translation.yml\n"
-"POT-Creation-Date: 2026-12-25 20:33+0000\n"
+"POT-Creation-Date: 2026-12-27 18:08+0000\n"
 "PO-Revision-Date: 2026-09-09 13:30+0000\n"
 "Last-Translator: Spotifast contributors\n"
 "Language-Team: Spanish\n"
@@ -1379,10 +1379,11 @@ msgid "Delete “{name}”"
 msgstr "Eliminar “{name}”"
 
 #: src/ui/settings.rs:399
-msgid "Songs in its subfolders are found too. MP3 and FLAC files play."
+msgid ""
+"Songs in its subfolders are found too. MP3, WAV, M4A and FLAC files play."
 msgstr ""
 "También se encuentran las canciones de sus subcarpetas. Se reproducen "
-"archivos MP3 y FLAC."
+"archivos MP3, WAV, M4A y FLAC."
 
 #. Translators: {count} is a number of songs found in the folders on this computer.
 #: src/ui/settings.rs:408
@@ -2406,7 +2407,7 @@ msgstr "Sistema"
 msgid "Files from your computer"
 msgstr "Archivos de tu ordenador"
 
-#: src/ui/local_files.rs:150 src/app/local_files.rs:305
+#: src/ui/local_files.rs:150 src/app/local_files.rs:315
 msgid "No songs in your local files yet"
 msgstr "Aún no hay canciones en tus archivos locales"
 
@@ -2416,8 +2417,11 @@ msgstr ""
 "Elige las carpetas donde buscar en Ajustes, en Preferencias de la biblioteca."
 
 #: src/ui/local_files.rs:159
-msgid "Your folders hold no MP3 or FLAC files. Add another in Settings."
-msgstr "Tus carpetas no contienen archivos MP3 ni FLAC. Añade otra en Ajustes."
+msgid ""
+"Your folders hold no MP3, WAV, M4A or FLAC files. Add another in Settings."
+msgstr ""
+"Tus carpetas no contienen archivos MP3, WAV, M4A ni FLAC. Añade otra en "
+"Ajustes."
 
 #: src/ui/soloist.rs:131 src/ui/dialogs.rs:65
 msgid "Not now"
@@ -2825,14 +2829,14 @@ msgstr "Recopilatorio"
 msgid "Appears On"
 msgstr "Aparece en"
 
-#: src/app/local_files.rs:352
+#: src/app/local_files.rs:362
 msgid ""
 "Soloist can't play local files. Choose Spotifast's own player in Settings"
 msgstr ""
 "Soloist no puede reproducir archivos locales. Elige el reproductor propio de "
 "Spotifast en Ajustes"
 
-#: src/app/local_files.rs:357
+#: src/app/local_files.rs:367
 msgid "Local files play only on this computer. Choose it in the device list"
 msgstr ""
 "Los archivos locales solo se reproducen en este ordenador. Elígelo en la "

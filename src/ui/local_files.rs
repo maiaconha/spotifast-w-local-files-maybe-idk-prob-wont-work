@@ -156,7 +156,7 @@ fn no_songs(app: &mut App, ui: &mut egui::Ui) {
         } else {
             gettext(
                 locale,
-                "Your folders hold no MP3 or FLAC files. Add another in Settings.",
+                "Your folders hold no MP3, WAV, M4A or FLAC files. Add another in Settings.",
             )
         },
     );

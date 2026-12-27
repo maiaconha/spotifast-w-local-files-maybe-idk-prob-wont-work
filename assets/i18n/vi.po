@@ -6,7 +6,7 @@ msgstr ""
 "Project-Id-Version: Spotifast\n"
 "Report-Msgid-Bugs-To: https://github.com/crmne/spotifast/issues/new?"
 "template=translation.yml\n"
-"POT-Creation-Date: 2026-12-25 20:33+0000\n"
+"POT-Creation-Date: 2026-12-27 18:08+0000\n"
 "PO-Revision-Date: 2026-12-03 03:20+0700\n"
 "Last-Translator: Spotifast contributors\n"
 "Language-Team: Vietnamese\n"
@@ -1360,9 +1360,11 @@ msgid "Delete “{name}”"
 msgstr "Xóa “{name}”"
 
 #: src/ui/settings.rs:399
-msgid "Songs in its subfolders are found too. MP3 and FLAC files play."
+msgid ""
+"Songs in its subfolders are found too. MP3, WAV, M4A and FLAC files play."
 msgstr ""
-"Bài hát trong các thư mục con cũng được tìm thấy. Phát được tệp MP3 và FLAC."
+"Bài hát trong các thư mục con cũng được tìm thấy. Phát được tệp MP3, WAV, "
+"M4A và FLAC."
 
 #. Translators: {count} is a number of songs found in the folders on this computer.
 #: src/ui/settings.rs:408
@@ -2373,7 +2375,7 @@ msgstr "Hệ thống"
 msgid "Files from your computer"
 msgstr "Tệp từ máy tính của bạn"
 
-#: src/ui/local_files.rs:150 src/app/local_files.rs:305
+#: src/ui/local_files.rs:150 src/app/local_files.rs:315
 msgid "No songs in your local files yet"
 msgstr "Chưa có bài hát nào trong tệp cục bộ"
 
@@ -2382,10 +2384,11 @@ msgid "Choose the folders to look in, in Settings under Library preferences."
 msgstr "Chọn các thư mục cần tìm trong Cài đặt, ở mục Tùy chọn thư viện."
 
 #: src/ui/local_files.rs:159
-msgid "Your folders hold no MP3 or FLAC files. Add another in Settings."
+msgid ""
+"Your folders hold no MP3, WAV, M4A or FLAC files. Add another in Settings."
 msgstr ""
-"Các thư mục của bạn không có tệp MP3 hoặc FLAC. Hãy thêm thư mục khác trong "
-"Cài đặt."
+"Các thư mục của bạn không có tệp MP3, WAV, M4A hoặc FLAC. Hãy thêm thư mục "
+"khác trong Cài đặt."
 
 #: src/ui/soloist.rs:131 src/ui/dialogs.rs:65
 msgid "Not now"
@@ -2788,14 +2791,14 @@ msgstr "Tuyển tập"
 msgid "Appears On"
 msgstr "Xuất hiện trong"
 
-#: src/app/local_files.rs:352
+#: src/app/local_files.rs:362
 msgid ""
 "Soloist can't play local files. Choose Spotifast's own player in Settings"
 msgstr ""
 "Soloist không phát được tệp cục bộ. Hãy chọn trình phát của Spotifast trong "
 "Cài đặt"
 
-#: src/app/local_files.rs:357
+#: src/app/local_files.rs:367
 msgid "Local files play only on this computer. Choose it in the device list"
 msgstr ""
 "Tệp cục bộ chỉ phát trên máy tính này. Hãy chọn máy tính này trong danh sách "

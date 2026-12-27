@@ -6,7 +6,7 @@ msgstr ""
 "Project-Id-Version: Spotifast\n"
 "Report-Msgid-Bugs-To: https://github.com/crmne/spotifast/issues/new?"
 "template=translation.yml\n"
-"POT-Creation-Date: 2026-12-25 20:33+0000\n"
+"POT-Creation-Date: 2026-12-27 18:08+0000\n"
 "PO-Revision-Date: 2026-09-09 13:30+0000\n"
 "Last-Translator: Spotifast contributors\n"
 "Language-Team: Traditional Chinese\n"
@@ -1337,8 +1337,9 @@ msgid "Delete “{name}”"
 msgstr "刪除「{name}」"
 
 #: src/ui/settings.rs:399
-msgid "Songs in its subfolders are found too. MP3 and FLAC files play."
-msgstr "子資料夾中的歌曲也會找到。可播放 MP3 和 FLAC 檔案。"
+msgid ""
+"Songs in its subfolders are found too. MP3, WAV, M4A and FLAC files play."
+msgstr "子資料夾中的歌曲也會找到。可播放 MP3、WAV、M4A 和 FLAC 檔案。"
 
 #. Translators: {count} is a number of songs found in the folders on this computer.
 #: src/ui/settings.rs:408
@@ -2310,7 +2311,7 @@ msgstr "系統"
 msgid "Files from your computer"
 msgstr "來自你電腦的檔案"
 
-#: src/ui/local_files.rs:150 src/app/local_files.rs:305
+#: src/ui/local_files.rs:150 src/app/local_files.rs:315
 msgid "No songs in your local files yet"
 msgstr "本機檔案中還沒有歌曲"
 
@@ -2319,8 +2320,10 @@ msgid "Choose the folders to look in, in Settings under Library preferences."
 msgstr "請在設定的「音樂庫偏好設定」中選擇要尋找的資料夾。"
 
 #: src/ui/local_files.rs:159
-msgid "Your folders hold no MP3 or FLAC files. Add another in Settings."
-msgstr "你的資料夾中沒有 MP3 或 FLAC 檔案。請在設定中新增其他資料夾。"
+msgid ""
+"Your folders hold no MP3, WAV, M4A or FLAC files. Add another in Settings."
+msgstr ""
+"你的資料夾中沒有 MP3、WAV、M4A 或 FLAC 檔案。請在設定中新增其他資料夾。"
 
 #: src/ui/soloist.rs:131 src/ui/dialogs.rs:65
 msgid "Not now"
@@ -2704,12 +2707,12 @@ msgstr "合輯"
 msgid "Appears On"
 msgstr "參與作品"
 
-#: src/app/local_files.rs:352
+#: src/app/local_files.rs:362
 msgid ""
 "Soloist can't play local files. Choose Spotifast's own player in Settings"
 msgstr "Soloist 無法播放本機檔案。請在設定中選擇 Spotifast 自己的播放器"
 
-#: src/app/local_files.rs:357
+#: src/app/local_files.rs:367
 msgid "Local files play only on this computer. Choose it in the device list"
 msgstr "本機檔案只能在這台電腦上播放。請在裝置清單中選擇它"
 

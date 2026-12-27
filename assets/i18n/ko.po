@@ -6,7 +6,7 @@ msgstr ""
 "Project-Id-Version: Spotifast\n"
 "Report-Msgid-Bugs-To: https://github.com/crmne/spotifast/issues/new?"
 "template=translation.yml\n"
-"POT-Creation-Date: 2026-12-25 20:33+0000\n"
+"POT-Creation-Date: 2026-12-27 18:08+0000\n"
 "PO-Revision-Date: 2026-10-15 12:00+0900\n"
 "Last-Translator: Spotifast contributors\n"
 "Language-Team: Korean\n"
@@ -1357,8 +1357,9 @@ msgid "Delete “{name}”"
 msgstr "‘{name}’ 삭제"
 
 #: src/ui/settings.rs:399
-msgid "Songs in its subfolders are found too. MP3 and FLAC files play."
-msgstr "하위 폴더의 곡도 찾습니다. MP3 및 FLAC 파일을 재생합니다."
+msgid ""
+"Songs in its subfolders are found too. MP3, WAV, M4A and FLAC files play."
+msgstr "하위 폴더의 곡도 찾습니다. MP3, WAV, M4A 및 FLAC 파일을 재생합니다."
 
 #. Translators: {count} is a number of songs found in the folders on this computer.
 #: src/ui/settings.rs:408
@@ -2353,7 +2354,7 @@ msgstr "시스템"
 msgid "Files from your computer"
 msgstr "내 컴퓨터의 파일"
 
-#: src/ui/local_files.rs:150 src/app/local_files.rs:305
+#: src/ui/local_files.rs:150 src/app/local_files.rs:315
 msgid "No songs in your local files yet"
 msgstr "로컬 파일에 아직 곡이 없습니다"
 
@@ -2362,8 +2363,11 @@ msgid "Choose the folders to look in, in Settings under Library preferences."
 msgstr "설정의 라이브러리 환경설정에서 찾을 폴더를 선택하세요."
 
 #: src/ui/local_files.rs:159
-msgid "Your folders hold no MP3 or FLAC files. Add another in Settings."
-msgstr "폴더에 MP3 또는 FLAC 파일이 없습니다. 설정에서 다른 폴더를 추가하세요."
+msgid ""
+"Your folders hold no MP3, WAV, M4A or FLAC files. Add another in Settings."
+msgstr ""
+"폴더에 MP3, WAV, M4A 또는 FLAC 파일이 없습니다. 설정에서 다른 폴더를 추가하세"
+"요."
 
 #: src/ui/soloist.rs:131 src/ui/dialogs.rs:65
 msgid "Not now"
@@ -2765,14 +2769,14 @@ msgstr "컴필레이션"
 msgid "Appears On"
 msgstr "참여 앨범"
 
-#: src/app/local_files.rs:352
+#: src/app/local_files.rs:362
 msgid ""
 "Soloist can't play local files. Choose Spotifast's own player in Settings"
 msgstr ""
 "Soloist는 로컬 파일을 재생할 수 없습니다. 설정에서 Spotifast 자체 플레이어를 "
 "선택하세요"
 
-#: src/app/local_files.rs:357
+#: src/app/local_files.rs:367
 msgid "Local files play only on this computer. Choose it in the device list"
 msgstr "로컬 파일은 이 컴퓨터에서만 재생됩니다. 기기 목록에서 선택하세요"
 

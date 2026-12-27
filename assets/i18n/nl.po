@@ -6,7 +6,7 @@ msgstr ""
 "Project-Id-Version: Spotifast\n"
 "Report-Msgid-Bugs-To: https://github.com/crmne/spotifast/issues/new?"
 "template=translation.yml\n"
-"POT-Creation-Date: 2026-12-25 20:33+0000\n"
+"POT-Creation-Date: 2026-12-27 18:08+0000\n"
 "PO-Revision-Date: 2026-09-09 13:30+0000\n"
 "Last-Translator: Spotifast contributors\n"
 "Language-Team: Dutch\n"
@@ -1379,10 +1379,11 @@ msgid "Delete “{name}”"
 msgstr "‘{name}’ verwijderen"
 
 #: src/ui/settings.rs:399
-msgid "Songs in its subfolders are found too. MP3 and FLAC files play."
+msgid ""
+"Songs in its subfolders are found too. MP3, WAV, M4A and FLAC files play."
 msgstr ""
-"Nummers in submappen worden ook gevonden. MP3- en FLAC-bestanden worden "
-"afgespeeld."
+"Nummers in submappen worden ook gevonden. MP3-, WAV-, M4A- en FLAC-bestanden "
+"worden afgespeeld."
 
 #. Translators: {count} is a number of songs found in the folders on this computer.
 #: src/ui/settings.rs:408
@@ -2408,7 +2409,7 @@ msgstr "Systeem"
 msgid "Files from your computer"
 msgstr "Bestanden van je computer"
 
-#: src/ui/local_files.rs:150 src/app/local_files.rs:305
+#: src/ui/local_files.rs:150 src/app/local_files.rs:315
 msgid "No songs in your local files yet"
 msgstr "Nog geen nummers in je lokale bestanden"
 
@@ -2418,10 +2419,11 @@ msgstr ""
 "Kies de mappen om in te zoeken bij Instellingen onder Bibliotheekvoorkeuren."
 
 #: src/ui/local_files.rs:159
-msgid "Your folders hold no MP3 or FLAC files. Add another in Settings."
+msgid ""
+"Your folders hold no MP3, WAV, M4A or FLAC files. Add another in Settings."
 msgstr ""
-"Je mappen bevatten geen MP3- of FLAC-bestanden. Voeg er nog een toe in "
-"Instellingen."
+"Je mappen bevatten geen MP3-, WAV-, M4A- of FLAC-bestanden. Voeg er nog een "
+"toe in Instellingen."
 
 #: src/ui/soloist.rs:131 src/ui/dialogs.rs:65
 msgid "Not now"
@@ -2828,14 +2830,14 @@ msgstr "Compilatie"
 msgid "Appears On"
 msgstr "Komt voor op"
 
-#: src/app/local_files.rs:352
+#: src/app/local_files.rs:362
 msgid ""
 "Soloist can't play local files. Choose Spotifast's own player in Settings"
 msgstr ""
 "Soloist kan geen lokale bestanden afspelen. Kies de eigen speler van "
 "Spotifast in Instellingen"
 
-#: src/app/local_files.rs:357
+#: src/app/local_files.rs:367
 msgid "Local files play only on this computer. Choose it in the device list"
 msgstr ""
 "Lokale bestanden worden alleen op deze computer afgespeeld. Kies hem in de "

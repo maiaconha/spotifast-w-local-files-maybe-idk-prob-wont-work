@@ -6,7 +6,7 @@ msgstr ""
 "Project-Id-Version: Spotifast\n"
 "Report-Msgid-Bugs-To: https://github.com/crmne/spotifast/issues/new?"
 "template=translation.yml\n"
-"POT-Creation-Date: 2026-12-25 20:33+0000\n"
+"POT-Creation-Date: 2026-12-27 18:08+0000\n"
 "PO-Revision-Date: 2026-09-09 13:30+0000\n"
 "Last-Translator: Spotifast contributors\n"
 "Language-Team: German\n"
@@ -1383,10 +1383,11 @@ msgid "Delete “{name}”"
 msgstr "„{name}“ löschen"
 
 #: src/ui/settings.rs:399
-msgid "Songs in its subfolders are found too. MP3 and FLAC files play."
+msgid ""
+"Songs in its subfolders are found too. MP3, WAV, M4A and FLAC files play."
 msgstr ""
-"Songs in Unterordnern werden auch gefunden. MP3- und FLAC-Dateien werden "
-"abgespielt."
+"Songs in Unterordnern werden auch gefunden. MP3-, WAV-, M4A- und FLAC-"
+"Dateien werden abgespielt."
 
 #. Translators: {count} is a number of songs found in the folders on this computer.
 #: src/ui/settings.rs:408
@@ -2420,7 +2421,7 @@ msgstr "System"
 msgid "Files from your computer"
 msgstr "Dateien von deinem Computer"
 
-#: src/ui/local_files.rs:150 src/app/local_files.rs:305
+#: src/ui/local_files.rs:150 src/app/local_files.rs:315
 msgid "No songs in your local files yet"
 msgstr "Noch keine Songs in deinen lokalen Dateien"
 
@@ -2431,9 +2432,10 @@ msgstr ""
 "„Bibliothekseinstellungen“."
 
 #: src/ui/local_files.rs:159
-msgid "Your folders hold no MP3 or FLAC files. Add another in Settings."
+msgid ""
+"Your folders hold no MP3, WAV, M4A or FLAC files. Add another in Settings."
 msgstr ""
-"Deine Ordner enthalten keine MP3- oder FLAC-Dateien. Füge in den "
+"Deine Ordner enthalten keine MP3-, WAV-, M4A- oder FLAC-Dateien. Füge in den "
 "Einstellungen einen weiteren hinzu."
 
 #: src/ui/soloist.rs:131 src/ui/dialogs.rs:65
@@ -2848,14 +2850,14 @@ msgstr "Compilation"
 msgid "Appears On"
 msgstr "Enthalten auf"
 
-#: src/app/local_files.rs:352
+#: src/app/local_files.rs:362
 msgid ""
 "Soloist can't play local files. Choose Spotifast's own player in Settings"
 msgstr ""
 "Soloist kann keine lokalen Dateien abspielen. Wähle in den Einstellungen den "
 "eigenen Player von Spotifast"
 
-#: src/app/local_files.rs:357
+#: src/app/local_files.rs:367
 msgid "Local files play only on this computer. Choose it in the device list"
 msgstr ""
 "Lokale Dateien werden nur auf diesem Computer abgespielt. Wähle ihn in der "

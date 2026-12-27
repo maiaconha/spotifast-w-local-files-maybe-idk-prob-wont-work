@@ -263,10 +263,11 @@ stay until the new list arrives.
 
 ## Local files
 
-**Local Files** sits at the top of your playlists and lists the MP3 and FLAC
-files on this computer, the newest first. Play, shuffle, sort and filter it
-like a playlist, and drag its songs into one. You can move or unpin it like
-any other row.
+**Local Files** sits at the top of your playlists and lists the MP3, FLAC,
+WAV and M4A files on this computer, the newest first. Play, shuffle, sort and
+filter it like a playlist, and drag its songs into one. You can move or unpin
+it like any other row. WAV and M4A need a build made with
+`contrib/librespot/build.sh`.
 
 **Settings > Library preferences** chooses where it looks. Your Downloads and
 music folders are there from the start, each with its own switch, and **Add a

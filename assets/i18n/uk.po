@@ -6,7 +6,7 @@ msgstr ""
 "Project-Id-Version: Spotifast\n"
 "Report-Msgid-Bugs-To: https://github.com/crmne/spotifast/issues/new?"
 "template=translation.yml\n"
-"POT-Creation-Date: 2026-12-25 20:33+0000\n"
+"POT-Creation-Date: 2026-12-27 18:08+0000\n"
 "PO-Revision-Date: 2026-10-06 18:00+0300\n"
 "Last-Translator: Spotifast contributors\n"
 "Language-Team: Ukrainian\n"
@@ -1383,8 +1383,10 @@ msgid "Delete “{name}”"
 msgstr "Видалити «{name}»"
 
 #: src/ui/settings.rs:399
-msgid "Songs in its subfolders are found too. MP3 and FLAC files play."
-msgstr "Пісні в підпапках теж знаходяться. Відтворюються файли MP3 і FLAC."
+msgid ""
+"Songs in its subfolders are found too. MP3, WAV, M4A and FLAC files play."
+msgstr ""
+"Пісні в підпапках теж знаходяться. Відтворюються файли MP3, WAV, M4A і FLAC."
 
 #. Translators: {count} is a number of songs found in the folders on this computer.
 #: src/ui/settings.rs:408
@@ -2418,7 +2420,7 @@ msgstr "Системна"
 msgid "Files from your computer"
 msgstr "Файли з вашого комп’ютера"
 
-#: src/ui/local_files.rs:150 src/app/local_files.rs:305
+#: src/ui/local_files.rs:150 src/app/local_files.rs:315
 msgid "No songs in your local files yet"
 msgstr "У локальних файлах ще немає пісень"
 
@@ -2429,9 +2431,11 @@ msgstr ""
 "бібліотеки»."
 
 #: src/ui/local_files.rs:159
-msgid "Your folders hold no MP3 or FLAC files. Add another in Settings."
+msgid ""
+"Your folders hold no MP3, WAV, M4A or FLAC files. Add another in Settings."
 msgstr ""
-"У ваших папках немає файлів MP3 або FLAC. Додайте іншу в Налаштуваннях."
+"У ваших папках немає файлів MP3, WAV, M4A або FLAC. Додайте іншу в "
+"Налаштуваннях."
 
 #: src/ui/soloist.rs:131 src/ui/dialogs.rs:65
 msgid "Not now"
@@ -2842,14 +2846,14 @@ msgstr "Збірка"
 msgid "Appears On"
 msgstr "За участю виконавця"
 
-#: src/app/local_files.rs:352
+#: src/app/local_files.rs:362
 msgid ""
 "Soloist can't play local files. Choose Spotifast's own player in Settings"
 msgstr ""
 "Soloist не відтворює локальні файли. Виберіть власний програвач Spotifast у "
 "Налаштуваннях"
 
-#: src/app/local_files.rs:357
+#: src/app/local_files.rs:367
 msgid "Local files play only on this computer. Choose it in the device list"
 msgstr ""
 "Локальні файли відтворюються лише на цьому комп’ютері. Виберіть його в "

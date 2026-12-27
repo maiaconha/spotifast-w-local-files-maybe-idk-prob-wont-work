@@ -32,10 +32,11 @@ pub const LOCAL_URI_PREFIX: &str = "spotify:local:";
 /// so the page's songs play as a list and this only names where they are from.
 pub const LOCAL_FILES_URI: &str = "spotifast:local-files";
 
-/// The files to look for. Spotify's own app also lists MP4 and M4P, which
-/// librespot looks for but cannot play: its decoder asks the AAC one for a
-/// channel count that Symphonia does not fill in.
-const AUDIO_EXTENSIONS: [&str; 2] = ["mp3", "flac"];
+/// The files to list. librespot itself passes over WAV and M4A, so those show
+/// and play only in a build with `contrib/librespot/wav-m4a.patch`; the rest
+/// of a scan is the same without it. Spotify's own app also lists MP4 and
+/// M4P: the first are mostly videos and the second are encrypted.
+const AUDIO_EXTENSIONS: [&str; 4] = ["mp3", "flac", "wav", "m4a"];
 
 /// How deep a folder may sit in a source. Deeper is a mistake or a loop.
 const MAX_DEPTH: usize = 128;
@@ -124,8 +125,10 @@ impl LocalFiles {
             folders.push(shelf.folder);
         }
         let player = create_local_file_lookup(&folders);
+        // librespot looks for MP4 too, whose sound would be listed as a song.
         let exact = player
             .iter()
+            .filter(|(_, path)| is_audio(path))
             .map(|(uri, path)| {
                 let path = shelf.files.get(path).map_or(path, PathBuf::as_path);
                 (uri.to_uri(), path.to_path_buf())
@@ -229,6 +232,22 @@ impl LocalFiles {
             player_folders: self.player_folders.clone(),
             ..Self::listed(exact, LocalFileLookup::default(), songs)
         }
+    }
+
+    /// The songs of these that lie in those of `folders` that are there now:
+    /// a drive that is unplugged takes its songs along.
+    pub fn here(&self, folders: &[PathBuf]) -> Self {
+        let here = folders.iter().filter(|folder| folder.is_dir());
+        self.within(&here.cloned().collect::<Vec<_>>())
+    }
+
+    /// What to keep for the next run: these, and the songs `before` had in
+    /// folders that are not there now, which list at once when their drive is
+    /// back instead of after it has been walked again. `None` when nothing is
+    /// missing.
+    pub fn with_missing(&self, before: &Self, folders: &[PathBuf]) -> Option<Self> {
+        let gone = folders.iter().filter(|folder| !folder.is_dir());
+        self.joined(&before.within(&gone.cloned().collect::<Vec<_>>()))
     }
 
     /// These with the songs of `other` that are new to them, or `None` when
@@ -479,7 +498,8 @@ impl Walk<'_> {
     /// for it before it plays anything.
     fn read_tags(&mut self, folder: &Path) {
         let found = create_local_file_lookup(&[folder.to_path_buf()]);
-        self.songs.extend(found.iter().map(|(uri, path)| {
+        let songs = found.iter().filter(|(_, path)| is_audio(path));
+        self.songs.extend(songs.map(|(uri, path)| {
             let path = self.shelf.files.get(path).map_or(path, PathBuf::as_path);
             (uri.to_uri(), path.to_path_buf())
         }));
@@ -1031,6 +1051,77 @@ mod tests {
         assert!(kept.same_files(&files));
         assert!(LocalFiles::decode(&text, &[]).is_none());
         assert!(LocalFiles::decode("{", &folders).is_none());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// An unplugged drive takes its songs out of the list, and not out of the
+    /// one kept for later.
+    #[test]
+    fn a_drive_that_comes_back_is_still_known() {
+        let root = folder("unplugged");
+        let (music, usb) = (root.join("Music"), root.join("usb"));
+        put_song(&music.join("one.mp3"), "One", "A", "B");
+        put_song(&usb.join("two.mp3"), "Two", "A", "B");
+        let folders = [music.clone(), usb.clone()];
+        let shelf = root.join("shelf");
+        let before = scan(&folders, &shelf);
+        assert!(before.with_missing(&before, &folders).is_none());
+
+        std::fs::rename(&usb, root.join("away")).unwrap();
+        put_song(&music.join("three.mp3"), "Three", "A", "B");
+        let now = scan(&folders, &shelf);
+        assert_eq!(titles(&now), ["One", "Three"]);
+        let kept = now.with_missing(&before, &folders).unwrap();
+        assert_eq!(titles(&kept), ["One", "Three", "Two"]);
+        assert_eq!(titles(&kept.here(&folders)), ["One", "Three"]);
+
+        std::fs::rename(root.join("away"), &usb).unwrap();
+        assert_eq!(titles(&kept.here(&folders)), ["One", "Three", "Two"]);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// A WAV of a second of near silence, with a title in its tags.
+    fn wav(title: &str) -> Vec<u8> {
+        let mut info = b"INFOINAM".to_vec();
+        let text = [title.as_bytes(), &[0]].concat();
+        info.extend((text.len() as u32).to_le_bytes());
+        info.extend(&text);
+        info.resize(info.len().next_multiple_of(2), 0);
+        let data = [1u8, 0].repeat(44_100 * 2);
+        let mut body = b"WAVEfmt ".to_vec();
+        body.extend(16u32.to_le_bytes());
+        body.extend([1u8, 0, 2, 0]);
+        body.extend(44_100u32.to_le_bytes());
+        body.extend((44_100u32 * 4).to_le_bytes());
+        body.extend([4u8, 0, 16, 0]);
+        for (name, chunk) in [(b"LIST", &info), (b"data", &data)] {
+            body.extend(name);
+            body.extend((chunk.len() as u32).to_le_bytes());
+            body.extend(chunk);
+        }
+        let mut file = b"RIFF".to_vec();
+        file.extend((body.len() as u32).to_le_bytes());
+        file.extend(body);
+        file
+    }
+
+    /// With librespot patched, a WAV is a song like any other. Without, it is
+    /// left out, and hides nothing. A video never lists.
+    #[test]
+    fn a_wav_is_listed_only_if_it_plays() {
+        let root = folder("wav");
+        put_song(&root.join("music/one.mp3"), "One", "A", "B");
+        std::fs::write(root.join("music/two.WAV"), wav("Dois")).unwrap();
+        std::fs::write(root.join("music/clip.mp4"), b"\0\0\0\x08ftyp").unwrap();
+        let files = scan(&[root.join("music")], &root.join("shelf"));
+        assert_playable(&files);
+        if option_env!("SPOTIFAST_PATCHED_LIBRESPOT").is_some() {
+            assert_eq!(titles(&files), ["Dois", "One"]);
+            let song = files.songs().iter().find(|song| song.track.name == "Dois");
+            assert!(play(&files, &song.unwrap().track.uri) > 80_000);
+        } else {
+            assert_eq!(titles(&files), ["One"]);
+        }
         let _ = std::fs::remove_dir_all(root);
     }
 

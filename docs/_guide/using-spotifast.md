@@ -276,6 +276,9 @@ keeps only the title, artist, album and length, never the audio, so the song
 plays only where the file is. The folder of a file from elsewhere is added to
 your sources.
 
+On Windows, drag local songs out of the window to a folder, or to any program
+that takes files, to copy them there. The originals stay where they are.
+
 **Settings > Library preferences** chooses where it looks. Your Downloads and
 music folders are there from the start, each with its own switch, and **Add a
 source** adds as many folders as you like, a whole drive included. Subfolders

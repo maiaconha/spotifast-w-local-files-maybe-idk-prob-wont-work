@@ -17,6 +17,8 @@ pub mod device_history;
 pub mod emoji;
 pub mod eq;
 pub mod file_drag;
+#[cfg(windows)]
+pub mod file_drag_out;
 pub mod history;
 pub mod http;
 #[cfg(target_os = "linux")]

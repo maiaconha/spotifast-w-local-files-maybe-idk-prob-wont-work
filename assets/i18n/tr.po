@@ -6,7 +6,7 @@ msgstr ""
 "Project-Id-Version: Spotifast\n"
 "Report-Msgid-Bugs-To: https://github.com/crmne/spotifast/issues/new?"
 "template=translation.yml\n"
-"POT-Creation-Date: 2026-12-27 20:50+0000\n"
+"POT-Creation-Date: 2026-12-27 21:13+0000\n"
 "PO-Revision-Date: 2026-10-02 20:30+0300\n"
 "Last-Translator: Barış Berke Çetin <brsberkectn@gmail.com>\n"
 "Language-Team: Turkish\n"
@@ -28,13 +28,13 @@ msgstr "{name} duraklat"
 msgid "Play {name}"
 msgstr "{name} çal"
 
-#: src/ui/sidebar.rs:346 src/app.rs:5052 src/app.rs:35463
+#: src/ui/sidebar.rs:346 src/app.rs:5052 src/app.rs:35475
 #: src/ui/collection.rs:3747 src/ui/collection.rs:4042
 msgid "Playlist"
 msgstr "Çalma listesi"
 
 #: src/ui/sidebar.rs:352 src/ui/friends.rs:304 src/ui/widgets.rs:1134
-#: src/app.rs:5026 src/app.rs:35468 src/ui/artist.rs:443 src/ui/artist.rs:470
+#: src/app.rs:5026 src/app.rs:35480 src/ui/artist.rs:443 src/ui/artist.rs:470
 #: src/ui/artist.rs:598 src/ui/collection.rs:4034 src/ui/home.rs:93
 #: src/ui/keys.rs:399 src/ui/palette.rs:127 src/ui/winamp/playlist.rs:658
 msgid "Liked Songs"
@@ -42,7 +42,7 @@ msgstr "Beğenilenler"
 
 #: src/ui/sidebar.rs:378 src/ui/player_bar.rs:889 src/ui/lyrics.rs:827
 #: src/ui/widgets.rs:3582 src/ui/widgets.rs:3653 src/ui/widgets.rs:3680
-#: src/app.rs:14554 src/app.rs:14611 src/app.rs:18948 src/ui/collection.rs:1382
+#: src/app.rs:14554 src/app.rs:14611 src/app.rs:18956 src/ui/collection.rs:1382
 msgid "Loading…"
 msgstr "Yükleniyor…"
 
@@ -292,92 +292,104 @@ msgstr "Tekrarlamayı kapat"
 msgid "Playback position (%)"
 msgstr "Çalma konumu (%)"
 
-#: src/ui/player_bar.rs:1070 src/ui/lyrics.rs:1234
+#: src/ui/player_bar.rs:1063 src/ui/settings.rs:2303
+msgid "Listening modes"
+msgstr ""
+
+#: src/ui/player_bar.rs:1070 src/ui/settings.rs:2306
+msgid "Immersive"
+msgstr ""
+
+#: src/ui/player_bar.rs:1075 src/ui/settings.rs:2313
+msgid "Backing vocals"
+msgstr ""
+
+#: src/ui/player_bar.rs:1109 src/ui/lyrics.rs:1234
 msgid "Leave full screen (Esc)"
 msgstr "Tam ekrandan çık (Esc)"
 
-#: src/ui/player_bar.rs:1072 src/ui/lyrics.rs:415 src/ui/keys.rs:325
+#: src/ui/player_bar.rs:1111 src/ui/lyrics.rs:415 src/ui/keys.rs:325
 msgid "Full screen lyrics"
 msgstr "Tam ekran şarkı sözleri"
 
-#: src/ui/player_bar.rs:1086
+#: src/ui/player_bar.rs:1125
 msgid "Mini player (Ctrl+M)"
 msgstr "Mini çalar (Ctrl+M)"
 
-#: src/ui/player_bar.rs:1087
+#: src/ui/player_bar.rs:1126
 msgid "Mini player (Cmd+Shift+M)"
 msgstr "Mini çalar (Cmd+Shift+M)"
 
-#: src/ui/player_bar.rs:1099
+#: src/ui/player_bar.rs:1141
 msgid "Volume (%)"
 msgstr "Ses düzeyi (%)"
 
-#: src/ui/player_bar.rs:1129
+#: src/ui/player_bar.rs:1171
 msgid "Unmute"
 msgstr "Sesi aç"
 
-#: src/ui/player_bar.rs:1131
+#: src/ui/player_bar.rs:1173
 msgid "Mute"
 msgstr "Sesi kapat"
 
-#: src/ui/player_bar.rs:1147
+#: src/ui/player_bar.rs:1189
 msgid "This device's volume can't be changed from Spotifast"
 msgstr "Bu cihazın ses düzeyi Spotifast üzerinden değiştirilemez"
 
-#: src/ui/player_bar.rs:1167 src/ui/devices.rs:400
+#: src/ui/player_bar.rs:1209 src/ui/devices.rs:400
 msgid "Connect to a device"
 msgstr "Bir cihaza bağlan"
 
-#: src/ui/player_bar.rs:1189 src/ui/queue.rs:23 src/ui/queue.rs:79
+#: src/ui/player_bar.rs:1231 src/ui/queue.rs:23 src/ui/queue.rs:79
 #: src/ui/queue.rs:226 src/ui/palette.rs:131
 msgid "Queue"
 msgstr "Sıra"
 
-#: src/ui/player_bar.rs:1215 src/ui/lyrics.rs:392 src/ui/lyrics.rs:1223
+#: src/ui/player_bar.rs:1257 src/ui/lyrics.rs:392 src/ui/lyrics.rs:1223
 msgid "Lyrics"
 msgstr "Şarkı Sözleri"
 
-#: src/ui/player_bar.rs:1230
+#: src/ui/player_bar.rs:1272
 msgid "Format"
 msgstr "Biçim"
 
-#: src/ui/player_bar.rs:1232
+#: src/ui/player_bar.rs:1274
 msgid "lossless"
 msgstr "kayıpsız"
 
-#: src/ui/player_bar.rs:1238
+#: src/ui/player_bar.rs:1280
 msgid "Bit depth"
 msgstr "Bit derinliği"
 
-#: src/ui/player_bar.rs:1242
+#: src/ui/player_bar.rs:1284
 msgid "Sample rate"
 msgstr "Örnekleme hızı"
 
-#: src/ui/player_bar.rs:1248
+#: src/ui/player_bar.rs:1290
 msgid "Bitrate"
 msgstr "Bit hızı"
 
-#: src/ui/player_bar.rs:1255
+#: src/ui/player_bar.rs:1297
 msgid "Quality tier"
 msgstr "Kalite seviyesi"
 
-#: src/ui/player_bar.rs:1262
+#: src/ui/player_bar.rs:1304
 msgid "Decoded as"
 msgstr "Çözüldüğü biçim"
 
-#: src/ui/player_bar.rs:1267
+#: src/ui/player_bar.rs:1309
 msgid "Output"
 msgstr "Çıkış"
 
-#: src/ui/player_bar.rs:1270 src/ui/settings.rs:1530
+#: src/ui/player_bar.rs:1312 src/ui/settings.rs:1530
 msgid "Off"
 msgstr "Kapalı"
 
-#: src/ui/player_bar.rs:1272
+#: src/ui/player_bar.rs:1314
 msgid "On"
 msgstr "Açık"
 
-#: src/ui/player_bar.rs:1277
+#: src/ui/player_bar.rs:1319
 msgid "Normalization"
 msgstr "Normalleştirme"
 
@@ -705,7 +717,7 @@ msgstr "Sola kaydır"
 msgid "Scroll right"
 msgstr "Sağa kaydır"
 
-#: src/ui/widgets.rs:3691 src/app.rs:19277 src/app.rs:19291
+#: src/ui/widgets.rs:3691 src/app.rs:19289 src/app.rs:19303
 msgid "Network connection error. Check your connection."
 msgstr "Ağ bağlantısı hatası. Bağlantınızı kontrol edin."
 
@@ -987,7 +999,7 @@ msgid "Queue cleared"
 msgstr "Sıra temizlendi"
 
 #. Translators: Keep {date} unchanged. It is a date in YYYY-MM-DD form.
-#: src/app.rs:9002 src/app.rs:35453
+#: src/app.rs:9002 src/app.rs:35465
 #, rust-format
 msgid "Queue {date}"
 msgstr "Sıra {date}"
@@ -1259,63 +1271,63 @@ msgid "Couldn't clear artwork: {error}"
 msgstr "Albüm kapakları temizlenemedi: {error}"
 
 #. Translators: {name} is the name of a visualizer preset pack.
-#: src/app.rs:17580
+#: src/app.rs:17588
 #, rust-format
 msgid "Downloading {name} presets"
 msgstr "{name} hazır ayarları indiriliyor"
 
-#: src/app.rs:17666
+#: src/app.rs:17674
 msgid "The update is installed. Restart your computer to finish it."
 msgstr "Güncelleme yüklendi. Tamamlamak için bilgisayarınızı yeniden başlatın."
 
-#: src/app.rs:19158
+#: src/app.rs:19170
 msgid "Couldn't start playback"
 msgstr "Çalma başlatılamadı"
 
-#: src/app.rs:19159
+#: src/app.rs:19171
 msgid "Couldn't pause"
 msgstr "Duraklatılamadı"
 
-#: src/app.rs:19160
+#: src/app.rs:19172
 msgid "Couldn't skip"
 msgstr "Atlanamadı"
 
-#: src/app.rs:19161
+#: src/app.rs:19173
 msgid "Couldn't go back"
 msgstr "Geri gidilemedi"
 
-#: src/app.rs:19162
+#: src/app.rs:19174
 msgid "Couldn't seek"
 msgstr "Konum değiştirilemedi"
 
-#: src/app.rs:19163
+#: src/app.rs:19175
 msgid "Couldn't change the volume"
 msgstr "Ses düzeyi değiştirilemedi"
 
-#: src/app.rs:19164
+#: src/app.rs:19176
 msgid "Couldn't change shuffle"
 msgstr "Karışık çalma modu değiştirilemedi"
 
-#: src/app.rs:19165
+#: src/app.rs:19177
 msgid "Couldn't change repeat"
 msgstr "Tekrarlama modu değiştirilemedi"
 
-#: src/app.rs:19214
+#: src/app.rs:19226
 msgid ""
 "Spotify is rate limiting requests or having an outage; try again in a moment."
 msgstr ""
 "Spotify istekleri sınırlıyor veya bir kesinti yaşıyor. Biraz sonra yeniden "
 "deneyin."
 
-#: src/app.rs:19217
+#: src/app.rs:19229
 msgid "Choose a device from the devices menu first."
 msgstr "Önce cihazlar menüsünden bir cihaz seçin."
 
-#: src/app.rs:19261 src/ui/mod.rs:520
+#: src/app.rs:19273 src/ui/mod.rs:520
 msgid "Spotify won't let this computer play this song right now."
 msgstr "Spotify şu anda bu bilgisayarın bu şarkıyı çalmasına izin vermiyor."
 
-#: src/app.rs:19268
+#: src/app.rs:19280
 msgid ""
 "No audio output device was found. Connect or enable one, then press play "
 "again."
@@ -1323,20 +1335,20 @@ msgstr ""
 "Hiçbir ses çıkış cihazı bulunamadı. Bir cihaz bağlayın veya etkinleştirin, "
 "ardından tekrar çala basın."
 
-#: src/app.rs:19282
+#: src/app.rs:19294
 msgid ""
 "Spotify doesn't make this playlist's songs available to third-party apps."
 msgstr ""
 "Spotify bu çalma listesindeki şarkıları üçüncü taraf uygulamaların erişimine "
 "açmıyor."
 
-#: src/app.rs:19532
+#: src/app.rs:19544
 msgid "Spotify sign-in expired. Sign in again, then retry the cover upload."
 msgstr ""
 "Spotify oturumunuzun süresi doldu. Tekrar giriş yapın ve kapak yüklemeyi "
 "yeniden deneyin."
 
-#: src/app.rs:19537
+#: src/app.rs:19549
 msgid ""
 "Spotify refused this cover. Check that you own the playlist, then sign in "
 "again to grant image upload permission. If you use your own Client ID, "
@@ -1346,19 +1358,19 @@ msgstr ""
 "ve görsel yükleme izni vermek için yeniden giriş yapın. Kendi Client ID'nizi "
 "kullanıyorsanız Ayarlar'dan da yeniden yetkilendirin."
 
-#: src/app.rs:19541
+#: src/app.rs:19553
 msgid "Spotify rejected the image size. Choose a smaller image."
 msgstr "Spotify görsel boyutunu reddetti. Daha küçük bir görsel seçin."
 
 #. Translators: {error} is an error message.
-#: src/app.rs:19544
+#: src/app.rs:19556
 #, rust-format
 msgid "Couldn't upload the cover: {error}. Try again."
 msgstr "Kapak yüklenemedi: {error}. Yeniden deneyin."
 
 #. Translators: Keep {track} unchanged. It is the name of the song,
 #. playlist, album, or artist the radio is based on, not translated.
-#: src/app.rs:35473 src/app/radio.rs:38
+#: src/app.rs:35485 src/app/radio.rs:38
 #, rust-format
 msgid "{track} Radio"
 msgstr "{track} Radyosu"
@@ -1368,7 +1380,7 @@ msgid "Preset name"
 msgstr "Hazır ayar adı"
 
 #. Translators: a search keyword for saving equalizer presets.
-#: src/ui/settings.rs:101 src/ui/settings.rs:2332
+#: src/ui/settings.rs:101 src/ui/settings.rs:2373
 msgid "Save preset"
 msgstr "Hazır ayarı kaydet"
 
@@ -1844,7 +1856,7 @@ msgid "Follow system uses your desktop's light or dark appearance."
 msgstr ""
 "Sistemi takip et seçeneği masaüstünüzün açık veya koyu görünümünü kullanır."
 
-#: src/ui/settings.rs:1312 src/ui/settings.rs:2861
+#: src/ui/settings.rs:1312 src/ui/settings.rs:2902
 msgid "Language"
 msgstr "Dil"
 
@@ -2100,7 +2112,7 @@ msgstr ""
 "Cmd+Shift+K ile veya mini çaların V menüsünden açın. Kısayolları için ? veya "
 "F1 tuşuna basın."
 
-#: src/ui/settings.rs:2136 src/ui/settings.rs:2315
+#: src/ui/settings.rs:2136 src/ui/settings.rs:2356
 msgid "Presets"
 msgstr "Hazır ayarlar"
 
@@ -2208,11 +2220,23 @@ msgctxt "resolution"
 msgid "Quarter"
 msgstr "Çeyrek"
 
-#: src/ui/settings.rs:2303
+#: src/ui/settings.rs:2309
+msgid ""
+"Spreads the music around you in layers. Made for headphones; it simulates "
+"surround sound from the stereo recording."
+msgstr ""
+
+#: src/ui/settings.rs:2316
+msgid ""
+"Brings forward the voices at the sides and lowers the lead in the middle. "
+"Instruments at the sides come forward too."
+msgstr ""
+
+#: src/ui/settings.rs:2344
 msgid "Equalizer"
 msgstr "Ekolayzer"
 
-#: src/ui/settings.rs:2309
+#: src/ui/settings.rs:2350
 msgid ""
 "A ten-band equalizer for playback on this computer. It does not affect other "
 "devices."
@@ -2220,165 +2244,165 @@ msgstr ""
 "Bu bilgisayarda çalma için on bantlı ekolayzer. Diğer cihazları etkilemez."
 
 #. Translators: a search keyword for the equalizer's preamplifier slider.
-#: src/ui/settings.rs:2317
+#: src/ui/settings.rs:2358
 msgid "Preamp"
 msgstr "Ön amfi"
 
 #. Translators: a search keyword for the equalizer's frequency band sliders.
-#: src/ui/settings.rs:2319
+#: src/ui/settings.rs:2360
 msgid "Bands"
 msgstr "Bantlar"
 
 #. Translators: short label under the equalizer's preamplifier slider.
-#: src/ui/settings.rs:2401
+#: src/ui/settings.rs:2442
 msgctxt "equalizer"
 msgid "Pre"
 msgstr "Ön"
 
-#: src/ui/settings.rs:2418
+#: src/ui/settings.rs:2459
 msgid "Storage"
 msgstr "Depolama"
 
-#: src/ui/settings.rs:2421
+#: src/ui/settings.rs:2462
 msgid "Artwork cache"
 msgstr "Albüm kapağı önbelleği"
 
 #. Translators: {folder} is the path of a cache folder.
-#: src/ui/settings.rs:2423 src/ui/settings.rs:2429
+#: src/ui/settings.rs:2464 src/ui/settings.rs:2470
 #, rust-format
 msgid "Stored in {folder}"
 msgstr "{folder} konumunda saklanır"
 
-#: src/ui/settings.rs:2436
+#: src/ui/settings.rs:2477
 msgid "Play history"
 msgstr "Çalma geçmişi"
 
 #. Translators: {file} is the path of the play history file.
-#: src/ui/settings.rs:2440
+#: src/ui/settings.rs:2481
 #, rust-format
 msgid "Tracks played here are stored in {file}. This file is never uploaded."
 msgstr ""
 "Burada çalınan parçalar {file} dosyasında saklanır. Bu dosya asla karşıya "
 "yüklenmez."
 
-#: src/ui/settings.rs:2445
+#: src/ui/settings.rs:2486
 msgid "Sign-in"
 msgstr "Oturum Açma"
 
-#: src/ui/settings.rs:2448
+#: src/ui/settings.rs:2489
 msgid "Sign-ins are saved in the system credential store when available."
 msgstr ""
 "Oturum bilgileri kullanılabilir olduğunda sistem kimlik bilgisi deposuna "
 "kaydedilir."
 
-#: src/ui/settings.rs:2457 src/ui/settings.rs:2565
+#: src/ui/settings.rs:2498 src/ui/settings.rs:2606
 msgid "Checking…"
 msgstr "Denetleniyor…"
 
-#: src/ui/settings.rs:2459 src/ui/collection.rs:1374 src/ui/collection.rs:1406
+#: src/ui/settings.rs:2500 src/ui/collection.rs:1374 src/ui/collection.rs:1406
 msgid "Unavailable"
 msgstr "Kullanılamıyor"
 
-#: src/ui/settings.rs:2469
+#: src/ui/settings.rs:2510
 msgid "Clear artwork"
 msgstr "Kapakları temizle"
 
-#: src/ui/settings.rs:2479
+#: src/ui/settings.rs:2520
 msgid "Clearing…"
 msgstr "Temizleniyor…"
 
-#: src/ui/settings.rs:2481
+#: src/ui/settings.rs:2522
 msgid "Clear audio"
 msgstr "Sesi temizle"
 
-#: src/ui/settings.rs:2498
+#: src/ui/settings.rs:2539
 msgid "Clear history"
 msgstr "Geçmişi temizle"
 
-#: src/ui/settings.rs:2510
+#: src/ui/settings.rs:2551
 msgid "Updates"
 msgstr "Güncellemeler"
 
-#: src/ui/settings.rs:2511
+#: src/ui/settings.rs:2552
 msgid "Automatic update checks"
 msgstr "Otomatik güncelleme denetimleri"
 
-#: src/ui/settings.rs:2512
+#: src/ui/settings.rs:2553
 msgid "Update automatically"
 msgstr "Otomatik güncelle"
 
-#: src/ui/settings.rs:2518
+#: src/ui/settings.rs:2559
 msgid "Checks GitHub once a day. No personal data is sent."
 msgstr "GitHub'ı günde bir kez kontrol eder. Hiçbir kişisel veri gönderilmez."
 
-#: src/ui/settings.rs:2525
+#: src/ui/settings.rs:2566
 msgid ""
 "Downloads new releases in the background and installs them the next time "
 "Spotifast starts."
 msgstr ""
 "Yeni sürümleri arka planda indirir ve Spotifast bir sonraki açılışta yükler."
 
-#: src/ui/settings.rs:2559 src/ui/show.rs:42
+#: src/ui/settings.rs:2600 src/ui/show.rs:42
 msgid "About"
 msgstr "Hakkında"
 
-#: src/ui/settings.rs:2562
+#: src/ui/settings.rs:2603
 msgid ""
 "Built with Rust, egui, fastframe, and librespot. Not affiliated with Spotify."
 msgstr ""
 "Rust, egui, fastframe ve librespot ile geliştirildi. Spotify ile bağlantılı "
 "değildir."
 
-#: src/ui/settings.rs:2564
+#: src/ui/settings.rs:2605
 msgid "Check for updates"
 msgstr "Güncellemeleri denetle"
 
-#: src/ui/settings.rs:2566 src/ui/dialogs.rs:180 src/ui/keys.rs:441
+#: src/ui/settings.rs:2607 src/ui/dialogs.rs:180 src/ui/keys.rs:441
 #: src/ui/topbar.rs:608
 msgid "Keyboard shortcuts"
 msgstr "Klavye kısayolları"
 
-#: src/ui/settings.rs:2567 src/ui/update.rs:67
+#: src/ui/settings.rs:2608 src/ui/update.rs:67
 msgid "Release notes"
 msgstr "Sürüm notları"
 
-#: src/ui/settings.rs:2568
+#: src/ui/settings.rs:2609
 msgid "Source code"
 msgstr "Kaynak kodu"
 
 #. Translators: {query} is the text typed into the settings search field.
-#: src/ui/settings.rs:2658
+#: src/ui/settings.rs:2699
 #, rust-format
 msgid "No settings for “{query}”"
 msgstr "“{query}” için ayar bulunamadı"
 
-#: src/ui/settings.rs:2659
+#: src/ui/settings.rs:2700
 msgid "Try fewer words, or check the spelling."
 msgstr "Daha az kelime deneyin veya yazımı kontrol edin."
 
-#: src/ui/settings.rs:2680
+#: src/ui/settings.rs:2721
 msgctxt "start with your computer"
 msgid "Off"
 msgstr "Kapalı"
 
-#: src/ui/settings.rs:2681
+#: src/ui/settings.rs:2722
 msgid "With the window"
 msgstr "Pencereyle"
 
-#: src/ui/settings.rs:2685
+#: src/ui/settings.rs:2726
 msgid "In the menu bar"
 msgstr "Menü çubuğunda"
 
-#: src/ui/settings.rs:2687
+#: src/ui/settings.rs:2728
 msgid "In the tray"
 msgstr "Sistem tepsisinde"
 
-#: src/ui/settings.rs:2706
+#: src/ui/settings.rs:2747
 msgid "Allow Spotifast in System Settings, General, Login Items."
 msgstr ""
 "Sistem Ayarları, Genel, Giriş Öğeleri bölümünden Spotifast’e izin verin."
 
-#: src/ui/settings.rs:2712
+#: src/ui/settings.rs:2753
 msgid ""
 "Starting in the menu bar needs Keep music playing when the window closes. "
 "Until then, the window opens."
@@ -2386,7 +2410,7 @@ msgstr ""
 "Menü çubuğunda başlamak için “Pencere kapandığında müzik çalmaya devam "
 "etsin” açık olmalı. O zamana kadar pencere açılır."
 
-#: src/ui/settings.rs:2717
+#: src/ui/settings.rs:2758
 msgid ""
 "Starting in the tray needs Keep music playing when the window closes. Until "
 "then, the window opens."
@@ -2394,16 +2418,16 @@ msgstr ""
 "Sistem tepsisinde başlamak için “Pencere kapandığında müzik çalmaya devam "
 "etsin” açık olmalı. O zamana kadar pencere açılır."
 
-#: src/ui/settings.rs:2723
+#: src/ui/settings.rs:2764
 msgid "Open Spotifast when you log in, with its window or in the menu bar."
 msgstr "Oturum açtığınızda Spotifast’i penceresiyle veya menü çubuğunda açar."
 
-#: src/ui/settings.rs:2728
+#: src/ui/settings.rs:2769
 msgid "Open Spotifast when you log in, with its window or in the tray."
 msgstr ""
 "Oturum açtığınızda Spotifast’i penceresiyle veya sistem tepsisinde açar."
 
-#: src/ui/settings.rs:2834
+#: src/ui/settings.rs:2875
 msgctxt "language"
 msgid "System"
 msgstr "Sistem"

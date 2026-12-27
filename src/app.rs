@@ -17454,6 +17454,14 @@ impl App {
                 self.settings.mono = !self.settings.mono;
                 self.push_eq();
             }
+            Action::ToggleImmersive => {
+                self.settings.immersive = !self.settings.immersive;
+                self.push_eq();
+            }
+            Action::ToggleBackingVocals => {
+                self.settings.backing_vocals = !self.settings.backing_vocals;
+                self.push_eq();
+            }
             Action::ToggleWinampShade => {
                 self.settings.winamp_shaded = !self.settings.winamp_shaded;
                 self.settings_dirty = true;
@@ -19119,6 +19127,10 @@ pub fn eq_settings(settings: &Settings) -> crate::eq::EqSettings {
         bands_db: settings.eq_bands_db,
         balance: settings.balance,
         mono: settings.mono,
+        modes: crate::immersion::Modes {
+            immersive: settings.immersive,
+            backing_vocals: settings.backing_vocals,
+        },
     }
     .clamped()
 }

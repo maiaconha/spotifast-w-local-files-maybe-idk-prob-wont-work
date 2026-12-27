@@ -530,6 +530,10 @@ pub struct Settings {
     pub balance: f32,
     /// Play both channels the same.
     pub mono: bool,
+    /// Spread the music around the listener, for headphones.
+    pub immersive: bool,
+    /// Raise what is off centre in the vocal range.
+    pub backing_vocals: bool,
     /// The playlist window is rolled up to its title bar.
     pub playlist_shaded: bool,
     /// The equalizer window is rolled up to its title bar.
@@ -677,6 +681,8 @@ impl Default for Settings {
             eq_user_presets: Vec::new(),
             balance: 0.0,
             mono: false,
+            immersive: false,
+            backing_vocals: false,
             playlist_shaded: false,
             eq_shaded: false,
             winamp_shaded: false,
@@ -1578,6 +1584,7 @@ mod tests {
         assert_eq!(settings.eq_bands_db, [0.0; 10]);
         assert_eq!(settings.balance, 0.0);
         assert!(!settings.mono);
+        assert!(!settings.immersive && !settings.backing_vocals);
         assert!(!settings.playlist_shaded);
         assert!(!settings.eq_shaded);
         assert!(!settings.winamp_shaded);

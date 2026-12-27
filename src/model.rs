@@ -1699,6 +1699,10 @@ pub enum Action {
     /// The balance, -1 all left to 1 all right.
     SetBalance(f32),
     ToggleMono,
+    /// Switch the Immersive listening mode on or off.
+    ToggleImmersive,
+    /// Switch the Backing vocals listening mode on or off.
+    ToggleBackingVocals,
     /// Roll the playlist window up to its title bar, or down again.
     ToggleWinampPlaylistShade,
     /// Roll the equalizer window up to its title bar, or down again.

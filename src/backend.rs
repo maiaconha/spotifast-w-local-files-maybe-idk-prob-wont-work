@@ -1585,6 +1585,7 @@ impl Backend {
             Command::Accent { .. }
                 | Command::ClearAudioCache
                 | Command::OpenFolder(_)
+                | Command::ReadDroppedFiles { .. }
                 | Command::ShowFile(_)
                 | Command::Shutdown
                 | Command::CheckForUpdates { .. }

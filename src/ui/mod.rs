@@ -123,9 +123,38 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     update::show(app, ctx);
     widgets::drag_ghost(ctx, &app.palette, app.locale);
     refuse_dropped_files(app, ctx);
+    #[cfg(windows)]
+    drag_files_out(app, ctx);
     toasts(app, ctx, theme::PLAYER_BAR_HEIGHT + 16.0);
     caption_buttons(ui, &app.palette, app.locale);
     fastframe_titlebar::resize(ui);
+}
+
+/// Local songs dragged off the window become their files, for a folder or
+/// another program to copy. Back over the window they are songs again.
+#[cfg(windows)]
+fn drag_files_out(app: &App, ctx: &Context) {
+    if !ctx.input(|input| input.pointer.primary_down()) {
+        return;
+    }
+    let Some(track) = egui::DragAndDrop::payload::<crate::model::DragTrack>(ctx) else {
+        return;
+    };
+    if crate::file_drag_out::over_own_window() {
+        return;
+    }
+    let files: Vec<_> = track
+        .items
+        .iter()
+        .filter_map(|item| app.local_file(item.uri()))
+        .collect();
+    if !files.is_empty()
+        && crate::file_drag_out::copy_out(&files) == crate::file_drag_out::Outcome::Ended
+    {
+        egui::DragAndDrop::clear_payload(ctx);
+        ctx.stop_dragging();
+    }
+    ctx.request_repaint();
 }
 
 /// Files dropped where no playlist took them get an answer, not silence.

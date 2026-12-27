@@ -29824,7 +29824,8 @@ mod tests {
         );
         app.local_files = Some(Arc::clone(&files));
         // Not before the player has read the folders.
-        assert!(!app.can_queue(HELD));
+        // A patched librespot finds the file by itself when it is played.
+        assert_eq!(app.can_queue(HELD), cfg!(patched_librespot));
         app.player_local_files = files;
         assert!(app.can_queue(HELD));
         assert!(!app.can_queue(MISSING));
@@ -43526,6 +43527,7 @@ mod tests {
     /// The player reads its folders when it starts, so a file found since
     /// waits for a player that has read them, once, and then plays.
     #[test]
+    #[cfg(not(patched_librespot))]
     fn a_new_local_file_plays_once_the_player_has_read_it() {
         let ctx = egui::Context::default();
         let mut app = headless_app();

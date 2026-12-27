@@ -1405,4 +1405,27 @@ mod tests {
         assert_eq!(play(&files, "spotify:local:No:Such:Song:9"), 0);
         std::fs::remove_dir_all(root).unwrap();
     }
+
+    /// A song plays while a scan is stuck on a slow drive, here a pipe that
+    /// opens only once something writes to it.
+    #[test]
+    #[cfg(all(unix, patched_librespot))]
+    fn a_song_plays_during_a_scan() {
+        let root = folder("during");
+        put_song(&root.join("found/one.mp3"), "Meanwhile", "Ana", "Rio");
+        let found = scan(&[root.join("found")], &root.join("shelf"));
+        let pipe = root.join("slow/stuck.mp3");
+        std::fs::create_dir_all(pipe.parent().unwrap()).unwrap();
+        let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+        assert!(made.unwrap().success());
+        let slow = root.join("slow");
+        let scan = std::thread::spawn(move || create_local_file_lookup(&[slow]).len());
+        std::thread::sleep(Duration::from_millis(200));
+        let played = play(&found, &found.songs()[0].track.uri);
+        assert!(!scan.is_finished());
+        drop(std::fs::OpenOptions::new().write(true).open(&pipe).unwrap());
+        assert_eq!(scan.join().unwrap(), 0);
+        assert!(played > 0);
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }

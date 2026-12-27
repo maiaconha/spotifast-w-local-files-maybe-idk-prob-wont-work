@@ -85,6 +85,12 @@ impl LocalScan {
     }
 }
 
+/// A patched librespot (`contrib/librespot`) looks for a file when it is
+/// played, among all that are found by then. As it is, it reads its folders
+/// itself when it starts and does nothing before it is done, which on a whole
+/// drive can take hours, and starts again for every new file.
+const PLAYER_FINDS_FILES: bool = cfg!(patched_librespot);
+
 impl App {
     /// The folders local files are read from now.
     pub fn local_sources(&self) -> Vec<PathBuf> {
@@ -189,6 +195,9 @@ impl App {
                 None => {}
             }
         }
+        if PLAYER_FINDS_FILES {
+            self.local_scan.player_due = false;
+        }
         if self.local_scan.player_due && self.local_ready {
             let current = self.local_files.clone().unwrap_or_default();
             if current.same_player(&self.player_local_files) {
@@ -207,8 +216,13 @@ impl App {
     pub(super) fn next_engine_config(&mut self) -> EngineConfig {
         self.player_local_files = self.local_files.clone().unwrap_or_default();
         self.local_scan.player_due = false;
+        let local_files = if PLAYER_FINDS_FILES {
+            Vec::new()
+        } else {
+            self.player_local_files.player_folders().to_vec()
+        };
         EngineConfig {
-            local_files: self.player_local_files.player_folders().to_vec(),
+            local_files,
             ..engine_config(
                 &self.dirs,
                 &self.settings,
@@ -231,7 +245,7 @@ impl App {
     /// Whether the player knows the file that `uri` plays from here.
     pub(super) fn player_has(&self, uri: &str) -> bool {
         let file = self.local_file(uri);
-        file.is_some() && self.player_local_files.get(uri) == file
+        file.is_some() && (PLAYER_FINDS_FILES || self.player_local_files.get(uri) == file)
     }
 
     /// Whether `request` asks for a file that is here but that the player
@@ -240,7 +254,10 @@ impl App {
         let Some(files) = &self.local_files else {
             return false;
         };
-        if files.player_folders().is_empty() || files.same_player(&self.player_local_files) {
+        if PLAYER_FINDS_FILES
+            || files.player_folders().is_empty()
+            || files.same_player(&self.player_local_files)
+        {
             return false;
         }
         let lacks =

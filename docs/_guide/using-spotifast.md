@@ -839,8 +839,10 @@ the sound as it plays and never the files.
   forward. Guitars and keyboards at the sides come forward too, and backing
   vocals in the middle do not.
 
-The button gives way when the window is narrow. The modes are not offered
-where Spotifast cannot change the sound, such as with Soloist on Windows.
+The button gives way when the window is narrow. It is hidden while Spotifast
+cannot change the sound. With Soloist on Windows, that is while Soloist plays a
+Spotify song: the modes still work for local files, which the built-in player
+plays.
 
 ## Listening activity
 

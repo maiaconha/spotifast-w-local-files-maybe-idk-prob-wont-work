@@ -232,6 +232,9 @@ pub struct PlayRequest {
     pub offset_uri: Option<String>,
     pub offset_position: Option<u32>,
     pub position_ms: u32,
+    /// The songs end the play, even a song on its own: the app starts what
+    /// comes next itself, so Autoplay must not.
+    pub ends_the_list: bool,
 }
 
 impl PlayRequest {

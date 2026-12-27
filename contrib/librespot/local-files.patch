@@ -63,6 +63,93 @@ index a314c5e..98cd7aa 100644
  [[package]]
  name = "symphonia-format-ogg"
  version = "0.5.5"
+diff --git a/connect/src/spirc.rs b/connect/src/spirc.rs
+index 7aadf83..2cd17c3 100644
+--- a/connect/src/spirc.rs
++++ b/connect/src/spirc.rs
+@@ -1531,8 +1531,17 @@ impl SpircTask {
+                 }
+             }
+ 
++            // Spotify refuses the state of a device playing a local file, so
++            // the cluster still names the device that played before. That
++            // device only takes over when it plays; while it rests, a local
++            // file here, or one about to load, keeps playing.
++            let other_plays = cluster
++                .player_state
++                .as_ref()
++                .is_some_and(|state| state.is_playing && !state.is_paused);
+             let became_inactive = self.connect_state.is_active()
+-                && cluster.active_device_id != self.session.device_id();
++                && cluster.active_device_id != self.session.device_id()
++                && (other_plays || !self.holding_local_file());
+             if became_inactive {
+                 info!("device became inactive");
+                 self.handle_disconnect().await?;
+@@ -1555,6 +1564,24 @@ impl SpircTask {
+         Ok(())
+     }
+ 
++    /// Whether a local file plays here, or this device was activated a
++    /// moment ago and its load has not arrived yet.
++    fn holding_local_file(&self) -> bool {
++        let just_activated = self
++            .connect_state
++            .active_for()
++            .is_some_and(|active| active < Duration::from_secs(5));
++        // A paused local file also belongs here. A stale report of an
++        // idle Soloist device must not drop the file or its queue.
++        just_activated
++            || (!matches!(self.play_status, SpircPlayStatus::Stopped) && self.current_is_local())
++    }
++
++    fn current_is_local(&self) -> bool {
++        self.connect_state
++            .current_track(|track| track.uri.starts_with("spotify:local:"))
++    }
++
+     async fn handle_connect_state_request(
+         &mut self,
+         (request, sender): RequestReply,
+@@ -2465,6 +2492,9 @@ impl SpircTask {
+ 
+         let current_uri = self.connect_state.current_track(|t| &t.uri);
+         let id = SpotifyUri::from_uri(current_uri)?;
++        // Retire the previous request immediately. A late EndOfTrack
++        // must not advance the queue we have just loaded.
++        self.play_request_id = None;
+         self.player.load(id, start_playing, position_ms);
+ 
+         self.connect_state
+@@ -2490,6 +2520,12 @@ impl SpircTask {
+ 
+         self.connect_state.set_now(self.now_ms() as u64);
+ 
++        // Local files cannot be published to Connect. Their events still
++        // reach local subscribers, without a network wait for each seek.
++        if self.current_is_local() {
++            return Ok(());
++        }
++
+         self.connect_state
+             .send_state(&self.session)
+             .await
+diff --git a/connect/src/state.rs b/connect/src/state.rs
+index 45530e5..1726c83 100644
+--- a/connect/src/state.rs
++++ b/connect/src/state.rs
+@@ -424,6 +424,11 @@ impl ConnectState {
+         }
+     }
+ 
++    /// How long this device has been active.
++    pub(crate) fn active_for(&self) -> Option<std::time::Duration> {
++        self.active_since?.elapsed().ok()
++    }
++
+     pub fn set_active(&mut self, value: bool) {
+         if value {
+             if self.request.is_active {
 diff --git a/playback/Cargo.toml b/playback/Cargo.toml
 index 2a97b20..b5b02f1 100644
 --- a/playback/Cargo.toml
@@ -451,7 +538,7 @@ index e96cbd6..b0beac5 100644
          index.scan(std::slice::from_ref(&first.0), read);
          index.scan(std::slice::from_ref(&second.0), read);
 diff --git a/playback/src/player.rs b/playback/src/player.rs
-index d9eb582..3197139 100644
+index d9eb582..0acc532 100644
 --- a/playback/src/player.rs
 +++ b/playback/src/player.rs
 @@ -30,7 +30,7 @@ use crate::{
@@ -490,7 +577,7 @@ index d9eb582..3197139 100644
  
              let internal = PlayerInternal {
                  session,
-@@ -614,7 +613,6 @@ impl Player {
+@@ -614,14 +613,16 @@ impl Player {
                  play_request_id_generator: SeqGenerator::new(0),
                  last_progress_update: Instant::now(),
  
@@ -498,7 +585,18 @@ index d9eb582..3197139 100644
                  prefetches: Arc::default(),
              };
  
-@@ -1110,7 +1108,6 @@ async fn unless_abandoned<T, F: Future>(
+             // While PlayerInternal is written as a future, it still contains blocking code.
+             // It must be run by using block_on() in a dedicated thread.
+             let runtime = tokio::runtime::Runtime::new().expect("Failed to create Tokio runtime");
+-            runtime.block_on(internal);
++            // While playing, poll() keeps decoding without returning Pending.
++            // Tokio's cooperative budget would then stop poll_recv from seeing
++            // pause, load and seek until EOF. This thread only drives this player.
++            runtime.block_on(tokio::task::coop::unconstrained(internal));
+ 
+             debug!("PlayerInternal thread finished.");
+         });
+@@ -1110,7 +1111,6 @@ async fn unless_abandoned<T, F: Future>(
  struct PlayerTrackLoader {
      session: Session,
      config: PlayerConfig,
@@ -506,7 +604,7 @@ index d9eb582..3197139 100644
  }
  
  impl PlayerTrackLoader {
-@@ -1551,19 +1548,28 @@ impl PlayerTrackLoader {
+@@ -1551,19 +1551,28 @@ impl PlayerTrackLoader {
              return None;
          };
  
@@ -538,7 +636,51 @@ index d9eb582..3197139 100644
              info!("Playing the only close match for <{track_uri}>: {difference}");
          }
  
-@@ -2499,7 +2505,6 @@ impl PlayerInternal {
+@@ -1672,9 +1681,40 @@ impl Future for PlayerInternal {
+                 _ => None,
+             };
+ 
+-            if let Some(cmd) = cmd {
+-                if let Err(e) = self.handle_command(cmd) {
+-                    error!("Error handling command: {e}");
++            if let Some(mut cmd) = cmd {
++                // Keep the last position in a burst of lyric clicks. Stop at
++                // the first other command so a seek never crosses a load.
++                let mut following = None;
++                if matches!(cmd, PlayerCommand::Seek(_))
++                    && matches!(
++                        &self.state,
++                        PlayerState::Playing {
++                            track_id: SpotifyUri::Local { .. },
++                            ..
++                        } | PlayerState::Paused {
++                            track_id: SpotifyUri::Local { .. },
++                            ..
++                        }
++                    )
++                {
++                    while let Ok(next) = self.commands.try_recv() {
++                        match next {
++                            PlayerCommand::Seek(_) => cmd = next,
++                            PlayerCommand::Load { .. } | PlayerCommand::Stop => {
++                                cmd = next;
++                                break;
++                            }
++                            _ => {
++                                following = Some(next);
++                                break;
++                            }
++                        }
++                    }
++                }
++                for command in std::iter::once(cmd).chain(following) {
++                    if let Err(e) = self.handle_command(command) {
++                        error!("Error handling command: {e}");
++                    }
+                 }
+             }
+ 
+@@ -2499,7 +2539,6 @@ impl PlayerInternal {
          PlayerTrackLoader {
              session: self.session.clone(),
              config: self.config.clone(),

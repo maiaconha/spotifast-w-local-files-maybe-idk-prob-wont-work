@@ -243,9 +243,11 @@ librespot provides:
   included: librespot resamples them to 44.1 kHz stereo
   ([librespot#1840](https://github.com/librespot-org/librespot/pull/1840)).
   WAV and M4A (AAC and Apple Lossless) files need a small change to librespot,
-  kept in `contrib/librespot/wav-m4a.patch`: its search passes over them, and
+  kept in `contrib/librespot/local-files.patch`: its search passes over them, and
   its decoder wants a channel count that M4A gives only with the first packet.
   A build without the patch leaves those files out.
+  With it, what was read from each file is also kept in the cache folder, so
+  the next start reads only new and changed files.
   New files show up while Spotifast runs. The player reads its folders only
   when it starts, so it restarts once to play a file added since. See
   [issue #3](https://github.com/crmne/spotifast/issues/3). Spotify's queue

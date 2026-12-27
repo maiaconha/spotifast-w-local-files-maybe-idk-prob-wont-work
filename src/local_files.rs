@@ -33,7 +33,7 @@ pub const LOCAL_URI_PREFIX: &str = "spotify:local:";
 pub const LOCAL_FILES_URI: &str = "spotifast:local-files";
 
 /// The files to list. librespot itself passes over WAV and M4A, so those show
-/// and play only in a build with `contrib/librespot/wav-m4a.patch`; the rest
+/// and play only in a build with `contrib/librespot/local-files.patch`; the rest
 /// of a scan is the same without it. Spotify's own app also lists MP4 and
 /// M4P: the first are mostly videos and the second are encrypted.
 const AUDIO_EXTENSIONS: [&str; 4] = ["mp3", "flac", "wav", "m4a"];
@@ -305,11 +305,17 @@ impl LocalFiles {
         serde_json::to_string(&saved).ok()
     }
 
-    /// The list an earlier run kept, if it was read from these `folders`.
+    /// The list an earlier run kept, as far as it lies in these `folders`:
+    /// others may have been chosen since. `None` when nothing does.
     pub fn decode(text: &str, folders: &[PathBuf]) -> Option<Self> {
-        let saved: Saved = serde_json::from_str(text).ok()?;
+        let mut saved: Saved = serde_json::from_str(text).ok()?;
         if saved.folders != folders {
-            return None;
+            let inside = |path: &Path| folders.iter().any(|folder| path.starts_with(folder));
+            saved.songs.retain(|song| inside(Path::new(&song.path)));
+            saved.player_folders.retain(|folder| inside(folder));
+            if saved.songs.is_empty() {
+                return None;
+            }
         }
         let mut exact = HashMap::new();
         let mut songs = Vec::new();
@@ -346,6 +352,106 @@ struct SavedSong {
     path: String,
     added_at: Option<String>,
     file_date: Option<String>,
+}
+
+/// Files read by an earlier run, kept so that a slow drive is read once and
+/// not at every start: librespot forgets them when the app closes. Only a
+/// patched librespot takes them back (`contrib/librespot`).
+#[cfg(patched_librespot)]
+pub mod index {
+    use std::path::{Path, PathBuf};
+    use std::time::{Duration, SystemTime};
+
+    use librespot_core::SpotifyUri;
+    use librespot_playback::local_file::{KnownFile, known_local_files, remember_local_files};
+    use serde::{Deserialize, Serialize};
+
+    use super::Saved;
+
+    /// Raised when files are read in another way, so that all are read again,
+    /// those that were no song before too.
+    const VERSION: u32 = 1;
+
+    #[derive(Default, Serialize, Deserialize)]
+    struct Index {
+        version: u32,
+        files: Vec<Entry>,
+    }
+
+    #[derive(Serialize, Deserialize)]
+    struct Entry {
+        path: String,
+        len: Option<u64>,
+        /// Since 1970.
+        modified: Duration,
+        uri: Option<String>,
+    }
+
+    pub fn encode() -> Option<String> {
+        let files = known_local_files().into_iter().filter_map(|file| {
+            Some(Entry {
+                path: file.path.to_str()?.to_owned(),
+                len: file.len,
+                modified: file.modified.duration_since(SystemTime::UNIX_EPOCH).ok()?,
+                uri: file.uri.map(|uri| uri.to_uri()),
+            })
+        });
+        let index = Index {
+            version: VERSION,
+            files: files.collect(),
+        };
+        serde_json::to_string(&index).ok()
+    }
+
+    /// Takes back what an earlier run kept in `index`. A version without one
+    /// left only its `list` of songs, which tells the same of each.
+    pub fn recall(index: &Path, list: &Path) {
+        let read = |path: &Path| std::fs::read_to_string(path).ok();
+        let kept = read(index)
+            .and_then(|text| serde_json::from_str::<Index>(&text).ok())
+            .filter(|index| index.version == VERSION);
+        let files = match kept {
+            Some(index) => index.files,
+            None => read(list)
+                .and_then(|text| serde_json::from_str::<Saved>(&text).ok())
+                .map(|saved| from_list(saved).collect())
+                .unwrap_or_default(),
+        };
+        let files = files.into_iter().filter_map(|file| {
+            Some(KnownFile {
+                path: PathBuf::from(file.path),
+                len: file.len,
+                modified: SystemTime::UNIX_EPOCH.checked_add(file.modified)?,
+                uri: match file.uri {
+                    Some(uri) => Some(SpotifyUri::from_uri(&uri).ok()?),
+                    None => None,
+                },
+            })
+        });
+        remember_local_files(files);
+    }
+
+    fn from_list(saved: Saved) -> impl Iterator<Item = Entry> {
+        saved.songs.into_iter().filter_map(|song| {
+            let changed: jiff::Timestamp = song.file_date?.parse().ok()?;
+            Some(Entry {
+                path: song.path,
+                len: None,
+                modified: Duration::from_secs(u64::try_from(changed.as_second()).ok()?),
+                uri: Some(song.uri),
+            })
+        })
+    }
+}
+
+/// The same with librespot as it is, which reads every file again.
+#[cfg(not(patched_librespot))]
+pub mod index {
+    pub fn encode() -> Option<String> {
+        None
+    }
+
+    pub fn recall(_: &std::path::Path, _: &std::path::Path) {}
 }
 
 fn song(uri: &str, added_at: Option<String>, file_date: Option<String>) -> Option<LocalSong> {
@@ -1050,6 +1156,10 @@ mod tests {
         assert_eq!(kept.get(uri), files.get(uri));
         assert!(kept.same_files(&files));
         assert!(LocalFiles::decode(&text, &[]).is_none());
+        // Another folder added or taken away loses only what lay in it.
+        let more = [root.join("sub"), root.clone()];
+        assert_eq!(LocalFiles::decode(&text, &more).unwrap().len(), 1);
+        assert!(LocalFiles::decode(&text, &more[..1]).is_none());
         assert!(LocalFiles::decode("{", &folders).is_none());
         let _ = std::fs::remove_dir_all(root);
     }
@@ -1077,6 +1187,50 @@ mod tests {
 
         std::fs::rename(root.join("away"), &usb).unwrap();
         assert_eq!(titles(&kept.here(&folders)), ["One", "Three", "Two"]);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// The next run reads no file again that has not changed, also when all it
+    /// has is the list of a version that kept no index.
+    #[cfg(patched_librespot)]
+    #[test]
+    fn unchanged_files_are_read_once_across_runs() {
+        let root = folder("index");
+        let music = root.join("music");
+        let folders = [music.clone()];
+        let (index, list) = (root.join("index.json"), root.join("list.json"));
+        // Not songs at all: only what was kept can tell their names.
+        for name in ["same", "changed"] {
+            std::fs::create_dir_all(&music).unwrap();
+            std::fs::write(music.join(format!("{name}.mp3")), b"unreadable").unwrap();
+        }
+        let songs = ["same", "changed"].map(|name| {
+            let path = music.join(format!("{name}.mp3"));
+            (format!("spotify:local:A:B:{name}:60"), path)
+        });
+        let old = LocalFiles::from(HashMap::from(songs));
+        std::fs::write(&list, old.encode(&folders).unwrap()).unwrap();
+        let file = std::fs::File::options()
+            .write(true)
+            .open(music.join("changed.mp3"))
+            .unwrap();
+        file.set_modified(std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(9))
+            .unwrap();
+
+        index::recall(&index, &list);
+        assert_eq!(titles(&scan(&folders, &root.join("shelf"))), ["same"]);
+
+        // The index kept now knows both, and that one is no song.
+        let kept: serde_json::Value = serde_json::from_str(&index::encode().unwrap()).unwrap();
+        let entry = |name: &str| {
+            let path = music.join(name);
+            let files = kept["files"].as_array().unwrap().iter();
+            let mut files = files.filter(|file| file["path"] == path.to_str().unwrap());
+            files.next().unwrap().clone()
+        };
+        assert_eq!(entry("same.mp3")["uri"], "spotify:local:A:B:same:60");
+        assert_eq!(entry("same.mp3")["len"], 10);
+        assert!(entry("changed.mp3")["uri"].is_null());
         let _ = std::fs::remove_dir_all(root);
     }
 
@@ -1115,7 +1269,7 @@ mod tests {
         std::fs::write(root.join("music/clip.mp4"), b"\0\0\0\x08ftyp").unwrap();
         let files = scan(&[root.join("music")], &root.join("shelf"));
         assert_playable(&files);
-        if option_env!("SPOTIFAST_PATCHED_LIBRESPOT").is_some() {
+        if cfg!(patched_librespot) {
             assert_eq!(titles(&files), ["Dois", "One"]);
             let song = files.songs().iter().find(|song| song.track.name == "Dois");
             assert!(play(&files, &song.unwrap().track.uri) > 80_000);

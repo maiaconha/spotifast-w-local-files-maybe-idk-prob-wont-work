@@ -43,6 +43,12 @@ fn glew_library(lib: &std::path::Path) -> Option<&'static str> {
 }
 
 fn main() {
+    // Set by contrib/librespot/build.sh, whose librespot does more.
+    println!("cargo:rustc-check-cfg=cfg(patched_librespot)");
+    println!("cargo:rerun-if-env-changed=SPOTIFAST_PATCHED_LIBRESPOT");
+    if std::env::var_os("SPOTIFAST_PATCHED_LIBRESPOT").is_some() {
+        println!("cargo:rustc-cfg=patched_librespot");
+    }
     #[cfg(feature = "soloist-native-audio")]
     native_soloist_audio();
     fastframe_i18n::build::compile_catalogs("assets/i18n");

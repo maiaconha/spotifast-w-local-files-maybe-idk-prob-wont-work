@@ -2730,7 +2730,10 @@ impl Worker {
                     let events = self.events.clone();
                     let waker = self.waker.clone();
                     let file = self.dirs.local_files_file();
+                    let index = self.dirs.local_files_index();
                     tokio::task::spawn_blocking(move || {
+                        // Before the player starts, which reads them too.
+                        crate::local_files::index::recall(&index, &file);
                         let kept = std::fs::read_to_string(file)
                             .ok()
                             .and_then(|text| LocalFiles::decode(&text, &folders))
@@ -2756,6 +2759,7 @@ impl Worker {
                     let events = self.events.clone();
                     let waker = self.waker.clone();
                     let file = self.dirs.local_files_file();
+                    let index = self.dirs.local_files_index();
                     let shelf = self.dirs.local_files_shelf();
                     let (started, scans) = (Instant::now(), Arc::clone(&self.local_scans));
                     tokio::task::spawn_blocking(move || {
@@ -2776,6 +2780,14 @@ impl Worker {
                                 log::warn!("unable to keep the list of local files: {error}");
                             }
                         };
+                        let keep_index = || {
+                            if let Some(text) = crate::local_files::index::encode()
+                                && let Err(error) = fastframe_file::write(&index, text)
+                            {
+                                log::warn!("unable to keep what local files hold: {error}");
+                            }
+                        };
+                        crate::local_files::index::recall(&index, &file);
                         // A drive takes long to walk, and the app may close
                         // before it is done: a longer list than the one kept
                         // is worth keeping meanwhile.
@@ -2785,14 +2797,20 @@ impl Worker {
                             .unwrap_or_default();
                         let mut kept = before.len();
                         let mut kept_at = None::<Instant>;
+                        let mut index_at = Instant::now();
                         let files = LocalFiles::scan(&folders, &shelf, &stop, |files| {
                             let due = kept_at.is_none_or(|at| at.elapsed() >= LOCAL_FILES_KEPT);
                             if due && files.len() > kept {
                                 keep(&files);
                                 (kept, kept_at) = (files.len(), Some(Instant::now()));
                             }
+                            if index_at.elapsed() >= LOCAL_FILES_KEPT {
+                                keep_index();
+                                index_at = Instant::now();
+                            }
                             send(files, false);
                         });
+                        keep_index();
                         let Some(files) = files else {
                             return;
                         };

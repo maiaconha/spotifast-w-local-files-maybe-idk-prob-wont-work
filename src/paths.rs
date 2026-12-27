@@ -205,6 +205,12 @@ impl AppDirs {
         self.cache.join("local-files.json")
     }
 
+    /// What was read from each local file, so the next run reads only those
+    /// that are new or changed.
+    pub fn local_files_index(&self) -> PathBuf {
+        self.cache.join("local-files-index.json")
+    }
+
     /// Songs the player cannot be pointed at where they are.
     pub fn local_files_shelf(&self) -> PathBuf {
         self.cache.join("local-files")

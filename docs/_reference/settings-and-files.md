@@ -28,6 +28,7 @@ Spotifast follows each platform's conventions. On Linux:
 | Artwork cache | `~/.cache/spotifast/art/` | Always |
 | Lyrics cache | `~/.cache/spotifast/lyrics/` | Always |
 | Local files found by the last scan, or so far by the first | `~/.cache/spotifast/local-files.json` | Always, the folders are read again |
+| What was read from each local file, in a build with `contrib/librespot` | `~/.cache/spotifast/local-files-index.json` | Always, every file is read again |
 | Links to, or copies of, local files beside a protected folder | `~/.cache/spotifast/local-files/` | Always, your own files stay where they are |
 | Skin previews | `~/.cache/spotifast/skin-previews/` | Always, they are drawn again |
 | Account-scoped playlist page cache | `~/.cache/spotifast/playlists/<account-id>/` | Always |

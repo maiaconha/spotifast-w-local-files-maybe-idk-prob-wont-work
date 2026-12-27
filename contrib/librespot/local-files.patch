@@ -120,7 +120,7 @@ index 851b2ee..cff9d12 100644
                          }
                      };
 diff --git a/playback/src/local_file.rs b/playback/src/local_file.rs
-index e96cbd6..0f7b96b 100644
+index e96cbd6..9463a76 100644
 --- a/playback/src/local_file.rs
 +++ b/playback/src/local_file.rs
 @@ -21,7 +21,10 @@ use symphonia::core::{
@@ -135,7 +135,94 @@ index e96cbd6..0f7b96b 100644
  
  /// How much of a file past its leading tags the scan may read. Symphonia's
  /// probe looks for a format marker in the first MiB, and the duration comes
-@@ -464,9 +467,45 @@ fn leading_tags_len(file: &mut (impl Read + Seek), len: u64) -> io::Result<u64>
+@@ -34,11 +37,64 @@ const READ_BUDGET: u64 = 2 * 1024 * 1024;
+ /// What a scan found in a file, with the size and modification time the file
+ /// had then, so later scans read it again only once it changes.
+ struct IndexedFile {
+-    len: u64,
++    len: Option<u64>,
+     modified: SystemTime,
+     uri: Option<SpotifyUri>,
+ }
+ 
++/// What a scan found in a file, for an application to keep between runs.
++#[derive(Clone, Debug, PartialEq)]
++pub struct KnownFile {
++    pub path: PathBuf,
++    /// The size the file had. When that was not kept, whole seconds of
++    /// `modified` are enough to tell it is the same.
++    pub len: Option<u64>,
++    pub modified: SystemTime,
++    /// `None` for a file that is no song the player can play.
++    pub uri: Option<SpotifyUri>,
++}
++
++/// Every file scans have read so far. Waits for a scan going on.
++pub fn known_local_files() -> Vec<KnownFile> {
++    let index = INDEX.lock().unwrap_or_else(PoisonError::into_inner);
++    let files = index.0.iter();
++    files
++        .map(|(path, file)| KnownFile {
++            path: path.clone(),
++            len: file.len,
++            modified: file.modified,
++            uri: file.uri.clone(),
++        })
++        .collect()
++}
++
++/// Spares scans from reading files an earlier run read, as long as they are
++/// unchanged. What this run has read itself stands.
++pub fn remember_local_files(files: impl IntoIterator<Item = KnownFile>) {
++    let mut index = INDEX.lock().unwrap_or_else(PoisonError::into_inner);
++    for file in files {
++        index.0.entry(file.path).or_insert(IndexedFile {
++            len: file.len,
++            modified: file.modified,
++            uri: file.uri,
++        });
++    }
++}
++
++impl IndexedFile {
++    fn is(&self, len: u64, modified: SystemTime) -> bool {
++        let seconds = |time: SystemTime| {
++            time.duration_since(SystemTime::UNIX_EPOCH)
++                .map(|since| since.as_secs())
++                .ok()
++        };
++        match self.len {
++            Some(known) => known == len && self.modified == modified,
++            None => seconds(self.modified) == seconds(modified),
++        }
++    }
++}
++
+ /// The files scans have read, by path, shared by every scan in the process.
+ /// A player is created on every reconnect, and applications run the same
+ /// scan to list what is there, so a large folder is read once and then only
+@@ -331,8 +387,9 @@ impl LocalFileIndex {
+             .and_then(|metadata| Ok((metadata.len(), metadata.modified()?)))
+             .ok();
+ 
+-        if let (Some((len, modified)), Some(indexed)) = (stamp, self.0.get(path)) {
+-            if indexed.len == len && indexed.modified == modified {
++        if let (Some((len, modified)), Some(indexed)) = (stamp, self.0.get_mut(path)) {
++            if indexed.is(len, modified) {
++                (indexed.len, indexed.modified) = (Some(len), modified);
+                 return indexed.uri.clone();
+             }
+         }
+@@ -354,7 +411,7 @@ impl LocalFileIndex {
+                 self.0.insert(
+                     path.to_path_buf(),
+                     IndexedFile {
+-                        len,
++                        len: Some(len),
+                         modified,
+                         uri: uri.clone(),
+                     },
+@@ -464,9 +521,45 @@ fn leading_tags_len(file: &mut (impl Read + Seek), len: u64) -> io::Result<u64>
          }
      }
  
@@ -181,7 +268,7 @@ index e96cbd6..0f7b96b 100644
  fn get_uri_from_file(audio_path: &Path, file_extension: &str) -> Result<SpotifyUri, Error> {
      let file_name = audio_path
          .file_stem()
-@@ -554,8 +593,9 @@ fn uri_from_source(
+@@ -554,8 +647,9 @@ fn uri_from_source(
      fn format_uri_part(input: Option<String>) -> String {
          input
              .map(|s| {

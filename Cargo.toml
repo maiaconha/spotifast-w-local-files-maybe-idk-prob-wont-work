@@ -172,7 +172,7 @@ protobuf = "3"
 # Reads a local file's embedded cover and lyrics. The same decoder librespot
 # already plays local files with. The formats enabled here are the ones it
 # decodes too, as cargo builds the crate once: WAV and M4A come from here, for
-# contrib/librespot/wav-m4a.patch.
+# contrib/librespot/local-files.patch.
 symphonia = { version = "0.5", default-features = false, features = ["mp3", "flac", "wav", "pcm", "isomp4", "aac", "alac"] }
 # Local playback's audio sink is this crate's own (src/sink.rs): librespot's
 # rodio backend unwraps the device open on the player thread, and a release

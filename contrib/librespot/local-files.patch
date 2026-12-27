@@ -120,9 +120,18 @@ index 851b2ee..cff9d12 100644
                          }
                      };
 diff --git a/playback/src/local_file.rs b/playback/src/local_file.rs
-index e96cbd6..890072a 100644
+index e96cbd6..b0beac5 100644
 --- a/playback/src/local_file.rs
 +++ b/playback/src/local_file.rs
+@@ -6,7 +6,7 @@ use std::{
+     fs::File,
+     io::{self, Read, Seek, SeekFrom},
+     path::{Path, PathBuf},
+-    sync::{LazyLock, Mutex, PoisonError},
++    sync::{LazyLock, Mutex, MutexGuard, PoisonError},
+     time::{Duration, SystemTime},
+ };
+ use symphonia::core::{
 @@ -21,7 +21,10 @@ use symphonia::core::{
  // https://community.spotify.com/t5/FAQs/Local-Files/ta-p/5186118
  //
@@ -135,7 +144,7 @@ index e96cbd6..890072a 100644
  
  /// How much of a file past its leading tags the scan may read. Symphonia's
  /// probe looks for a format marker in the first MiB, and the duration comes
-@@ -34,11 +37,74 @@ const READ_BUDGET: u64 = 2 * 1024 * 1024;
+@@ -34,19 +37,102 @@ const READ_BUDGET: u64 = 2 * 1024 * 1024;
  /// What a scan found in a file, with the size and modification time the file
  /// had then, so later scans read it again only once it changes.
  struct IndexedFile {
@@ -163,15 +172,14 @@ index e96cbd6..890072a 100644
 +    if !SUPPORTED_FILE_EXTENSIONS.contains(&extension.to_lowercase().as_str()) {
 +        return None;
 +    }
-+    let mut index = INDEX.lock().unwrap_or_else(PoisonError::into_inner);
-+    index.uri_of(path, extension, &mut get_uri_from_file)
++    INDEX.uri_of(path, extension, &mut get_uri_from_file)
 +}
 +
-+/// Every file scans have read so far. Waits for a scan going on.
++/// Every file scans have read so far, those of a scan going on too.
 +pub fn known_local_files() -> Vec<KnownFile> {
-+    let index = INDEX.lock().unwrap_or_else(PoisonError::into_inner);
-+    let files = index.0.iter();
-+    files
++    INDEX
++        .files()
++        .iter()
 +        .map(|(path, file)| KnownFile {
 +            path: path.clone(),
 +            len: file.len,
@@ -184,9 +192,9 @@ index e96cbd6..890072a 100644
 +/// Spares scans from reading files an earlier run read, as long as they are
 +/// unchanged. What this run has read itself stands.
 +pub fn remember_local_files(files: impl IntoIterator<Item = KnownFile>) {
-+    let mut index = INDEX.lock().unwrap_or_else(PoisonError::into_inner);
++    let mut index = INDEX.files();
 +    for file in files {
-+        index.0.entry(file.path).or_insert(IndexedFile {
++        index.entry(file.path).or_insert(IndexedFile {
 +            len: file.len,
 +            modified: file.modified,
 +            uri: file.uri,
@@ -211,20 +219,106 @@ index e96cbd6..890072a 100644
  /// The files scans have read, by path, shared by every scan in the process.
  /// A player is created on every reconnect, and applications run the same
  /// scan to list what is there, so a large folder is read once and then only
-@@ -331,8 +397,9 @@ impl LocalFileIndex {
+ /// where it changes, instead of in full each time.
++///
++/// It is never locked while the disk is waited for, so a song can start in the
++/// middle of a scan that takes hours.
+ #[derive(Default)]
+-struct LocalFileIndex(HashMap<PathBuf, IndexedFile>);
+-
+-static INDEX: LazyLock<Mutex<LocalFileIndex>> = LazyLock::new(Default::default);
++struct LocalFileIndex(Mutex<HashMap<PathBuf, IndexedFile>>);
++
++static INDEX: LazyLock<LocalFileIndex> = LazyLock::new(Default::default);
++
++/// Held for a whole scan, so scans that start together read each file once
++/// between them. Playing never waits for it.
++static SCANNING: Mutex<()> = Mutex::new(());
++
++/// The files found so far, for the player: it looks when a song starts, so it
++/// plays what a scan has found by then and never waits for the rest. `gone`
++/// holds the ones it found missing.
++pub(crate) fn found_local_files(gone: &[PathBuf]) -> LocalFileLookup {
++    let index = INDEX.files();
++    let mut lookup = LocalFileLookup::default();
++    for (path, file) in index.iter().filter(|(path, _)| !gone.contains(path)) {
++        if let Some(uri) = &file.uri {
++            lookup.insert(uri.clone(), path.clone());
++        }
++    }
++    lookup
++}
+ 
+ /// How far a file's length may be from the one a playlist lists. The URI of a
+ /// file here holds its whole seconds, and Spotify's can be rounded up.
+@@ -248,15 +334,17 @@ fn differences(listed: &SpotifyUri, file: &SpotifyUri) -> String {
+ ///
+ /// [`PlayerConfig::local_file_directories`]: crate::config::PlayerConfig::local_file_directories
+ pub fn create_local_file_lookup(directories: &[PathBuf]) -> LocalFileLookup {
+-    // Held for the whole scan, so scans that start together read each file
+-    // once between them.
+-    let mut index = INDEX.lock().unwrap_or_else(PoisonError::into_inner);
+-    index.scan(directories, get_uri_from_file)
++    let _scanning = SCANNING.lock().unwrap_or_else(PoisonError::into_inner);
++    INDEX.scan(directories, get_uri_from_file)
+ }
+ 
+ impl LocalFileIndex {
++    fn files(&self) -> MutexGuard<'_, HashMap<PathBuf, IndexedFile>> {
++        self.0.lock().unwrap_or_else(PoisonError::into_inner)
++    }
++
+     fn scan(
+-        &mut self,
++        &self,
+         directories: &[PathBuf],
+         mut read: impl FnMut(&Path, &str) -> Result<SpotifyUri, Error>,
+     ) -> LocalFileLookup {
+@@ -282,7 +370,7 @@ impl LocalFileIndex {
+         }
+ 
+         // Forget the files gone from the folders just scanned.
+-        self.0.retain(|path, _| {
++        self.files().retain(|path, _| {
+             seen.contains(path) || !directories.iter().any(|dir| path.starts_with(dir))
+         });
+ 
+@@ -290,7 +378,7 @@ impl LocalFileIndex {
+     }
+ 
+     fn visit_dir(
+-        &mut self,
++        &self,
+         dir: &Path,
+         seen: &mut HashSet<PathBuf>,
+         accumulator: &mut LocalFileLookup,
+@@ -322,7 +410,7 @@ impl LocalFileIndex {
+     /// The URI of the file at `path`, read from the file only when the index
+     /// has nothing for it at its current size and modification time.
+     fn uri_of(
+-        &mut self,
++        &self,
+         path: &Path,
+         file_extension: &str,
+         read: &mut impl FnMut(&Path, &str) -> Result<SpotifyUri, Error>,
+@@ -331,8 +419,9 @@ impl LocalFileIndex {
              .and_then(|metadata| Ok((metadata.len(), metadata.modified()?)))
              .ok();
  
 -        if let (Some((len, modified)), Some(indexed)) = (stamp, self.0.get(path)) {
 -            if indexed.len == len && indexed.modified == modified {
-+        if let (Some((len, modified)), Some(indexed)) = (stamp, self.0.get_mut(path)) {
++        if let (Some((len, modified)), Some(indexed)) = (stamp, self.files().get_mut(path)) {
 +            if indexed.is(len, modified) {
 +                (indexed.len, indexed.modified) = (Some(len), modified);
                  return indexed.uri.clone();
              }
          }
-@@ -354,7 +421,7 @@ impl LocalFileIndex {
-                 self.0.insert(
+@@ -351,10 +440,10 @@ impl LocalFileIndex {
+ 
+         match stamp {
+             Some((len, modified)) => {
+-                self.0.insert(
++                self.files().insert(
                      path.to_path_buf(),
                      IndexedFile {
 -                        len,
@@ -232,7 +326,16 @@ index e96cbd6..890072a 100644
                          modified,
                          uri: uri.clone(),
                      },
-@@ -464,9 +531,45 @@ fn leading_tags_len(file: &mut (impl Read + Seek), len: u64) -> io::Result<u64>
+@@ -363,7 +452,7 @@ impl LocalFileIndex {
+             // Without a modification time a change can't be told, so the
+             // file is read on every scan.
+             None => {
+-                self.0.remove(path);
++                self.files().remove(path);
+             }
+         }
+ 
+@@ -464,9 +553,45 @@ fn leading_tags_len(file: &mut (impl Read + Seek), len: u64) -> io::Result<u64>
          }
      }
  
@@ -278,7 +381,7 @@ index e96cbd6..890072a 100644
  fn get_uri_from_file(audio_path: &Path, file_extension: &str) -> Result<SpotifyUri, Error> {
      let file_name = audio_path
          .file_stem()
-@@ -554,8 +657,9 @@ fn uri_from_source(
+@@ -554,8 +679,9 @@ fn uri_from_source(
      fn format_uri_part(input: Option<String>) -> String {
          input
              .map(|s| {
@@ -290,3 +393,156 @@ index e96cbd6..890072a 100644
                  encoded.collect::<String>()
              })
              .unwrap_or("".to_owned())
+@@ -620,6 +746,20 @@ mod tests {
+         Ok(local(contents.trim(), contents.len() as u64))
+     }
+ 
++    #[test]
++    fn what_a_scan_has_found_is_there_before_it_ends() {
++        let folder = Folder::new("meanwhile");
++        fs::write(folder.0.join("one.mp3"), "one").unwrap();
++        fs::write(folder.0.join("two.mp3"), "two").unwrap();
++        let index = LocalFileIndex::default();
++        let known = RefCell::new(Vec::new());
++        index.scan(&[folder.0.clone()], |path, extension| {
++            known.borrow_mut().push(index.files().len());
++            fake_read(path, extension)
++        });
++        assert_eq!(known.into_inner(), [0, 1]);
++    }
++
+     #[test]
+     fn a_second_scan_reads_only_what_changed() {
+         let folder = Folder::new("rescan");
+@@ -635,7 +775,7 @@ mod tests {
+             fake_read(path, extension)
+         };
+         let dirs = [folder.0.clone()];
+-        let mut index = LocalFileIndex::default();
++        let index = LocalFileIndex::default();
+ 
+         let lookup = index.scan(&dirs, read);
+         assert_eq!(lookup.len(), 2);
+@@ -677,7 +817,7 @@ mod tests {
+         assert!(reads.borrow().is_empty());
+         assert_eq!(lookup.len(), 2);
+         assert_eq!(lookup.get(&local("two", 3)), None);
+-        assert!(!index.0.contains_key(&sub.join("two.flac")));
++        assert!(!index.files().contains_key(&sub.join("two.flac")));
+ 
+         // Retagged to a title of the same length: only the modification
+         // time tells, and it is enough.
+@@ -703,7 +843,7 @@ mod tests {
+             Err(Error::internal("Failed to probe file"))
+         };
+         let dirs = [folder.0.clone()];
+-        let mut index = LocalFileIndex::default();
++        let index = LocalFileIndex::default();
+ 
+         assert!(index.scan(&dirs, read).is_empty());
+         assert!(index.scan(&dirs, read).is_empty());
+@@ -721,7 +861,7 @@ mod tests {
+             reads.fetch_add(1, Ordering::Relaxed);
+             fake_read(path, extension)
+         };
+-        let mut index = LocalFileIndex::default();
++        let index = LocalFileIndex::default();
+ 
+         index.scan(std::slice::from_ref(&first.0), read);
+         index.scan(std::slice::from_ref(&second.0), read);
+diff --git a/playback/src/player.rs b/playback/src/player.rs
+index d9eb582..3197139 100644
+--- a/playback/src/player.rs
++++ b/playback/src/player.rs
+@@ -30,7 +30,7 @@ use crate::{
+         util::SeqGenerator,
+     },
+     decoder::{AudioDecoder, AudioPacket, AudioPacketPosition, SymphoniaDecoder},
+-    local_file::{LocalFileLookup, create_local_file_lookup},
++    local_file::{create_local_file_lookup, found_local_files},
+     metadata::audio::{AudioFileFormat, AudioFiles, AudioItem},
+     mixer::VolumeGetter,
+ };
+@@ -113,7 +113,6 @@ struct PlayerInternal {
+     play_request_id_generator: SeqGenerator<u64>,
+     last_progress_update: Instant,
+ 
+-    local_file_lookup: Arc<LocalFileLookup>,
+     prefetches: Prefetches,
+ }
+ 
+@@ -581,12 +580,12 @@ impl Player {
+             let converter = Converter::new(config.ditherer);
+             let normalisation_knee_factor = 1.0 / (8.0 * config.normalisation_knee_db);
+ 
+-            // TODO: it would be neat if we could watch for added or modified files in the
+-            // specified directories, and dynamically update the lookup. Currently, a new player
+-            // must be created for any new local files to be playable. That rescan reads only the
+-            // files added or changed since the last one in this process.
+-            let local_file_lookup =
+-                create_local_file_lookup(config.local_file_directories.as_slice());
++            // The scan can take hours on a large drive, so the player does not wait for it: it
++            // looks for a file among those found so far, by this scan or the application's own.
++            if !config.local_file_directories.is_empty() {
++                let directories = config.local_file_directories.clone();
++                thread::spawn(move || create_local_file_lookup(&directories));
++            }
+ 
+             let internal = PlayerInternal {
+                 session,
+@@ -614,7 +613,6 @@ impl Player {
+                 play_request_id_generator: SeqGenerator::new(0),
+                 last_progress_update: Instant::now(),
+ 
+-                local_file_lookup: Arc::new(local_file_lookup),
+                 prefetches: Arc::default(),
+             };
+ 
+@@ -1110,7 +1108,6 @@ async fn unless_abandoned<T, F: Future>(
+ struct PlayerTrackLoader {
+     session: Session,
+     config: PlayerConfig,
+-    local_file_lookup: Arc<LocalFileLookup>,
+ }
+ 
+ impl PlayerTrackLoader {
+@@ -1551,19 +1548,28 @@ impl PlayerTrackLoader {
+             return None;
+         };
+ 
+-        let entry = self.local_file_lookup.get(&track_uri);
++        // An earlier run may have found a file that is gone since, while a copy is still there.
++        let mut gone = Vec::new();
++        let local_file_lookup = loop {
++            let lookup = found_local_files(&gone);
++            match lookup.get(&track_uri) {
++                Some(path) if !path.exists() => gone.push(path.to_path_buf()),
++                _ => break lookup,
++            }
++        };
++        let entry = local_file_lookup.get(&track_uri);
+ 
+         let Some(path) = entry else {
+             error!(
+                 "Unable to find file path for local file <{track_uri}>: {}",
+-                self.local_file_lookup
++                local_file_lookup
+                     .difference(&track_uri)
+                     .unwrap_or_else(|| "no file has a similar artist, album or title".to_owned())
+             );
+             return None;
+         };
+ 
+-        if let Some(difference) = self.local_file_lookup.difference(&track_uri) {
++        if let Some(difference) = local_file_lookup.difference(&track_uri) {
+             info!("Playing the only close match for <{track_uri}>: {difference}");
+         }
+ 
+@@ -2499,7 +2505,6 @@ impl PlayerInternal {
+         PlayerTrackLoader {
+             session: self.session.clone(),
+             config: self.config.clone(),
+-            local_file_lookup: self.local_file_lookup.clone(),
+         }
+     }
+ 

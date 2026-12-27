@@ -3613,9 +3613,15 @@ impl App {
     fn handle_backend_events(&mut self, events: Vec<Event>) {
         for event in events {
             // Offline, as in demo mode, disk-only audio clearing, colours
-            // read from cover art and local update checks still come through.
+            // read from cover art, dropped files and local update checks still
+            // come through.
             if self.offline
-                && !matches!(&event, Event::Accent { .. } | Event::AudioCacheCleared(_))
+                && !matches!(
+                    &event,
+                    Event::Accent { .. }
+                        | Event::AudioCacheCleared(_)
+                        | Event::DroppedFilesRead { .. }
+                )
                 && (self.update_source.is_github()
                     || !matches!(
                         &event,

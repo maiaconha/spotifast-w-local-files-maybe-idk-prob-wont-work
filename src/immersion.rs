@@ -94,6 +94,12 @@ fn approach(value: f64, target: f64, step: f64) -> f64 {
     }
 }
 
+/// Zero for a value far below hearing. A filter's tail otherwise shrinks
+/// through silence into subnormal numbers, which processors compute slowly.
+fn settled(value: f64) -> f64 {
+    if value.abs() < 1e-30 { 0.0 } else { value }
+}
+
 type Complex = [f64; 2];
 
 /// An in-place radix-2 transform, with its tables made once.
@@ -185,7 +191,7 @@ struct Ear {
 impl Ear {
     fn run(&mut self, line: &Delay, base: usize) -> f64 {
         let x = line.read(base + self.delay);
-        let y = self.b0 * x + self.b1 * self.x1 - self.a1 * self.y1;
+        let y = settled(self.b0 * x + self.b1 * self.x1 - self.a1 * self.y1);
         self.x1 = x;
         self.y1 = y;
         y
@@ -292,7 +298,8 @@ impl Room {
             self.sides[side].push(layers[SIDES][side]);
             self.ambience[side].push(layers[AMBIENCE][side]);
             let sounding = layers[CENTRE][side] * 0.6 + layers[SIDES][side];
-            self.dulled[side] += self.dulling * (sounding - self.dulled[side]);
+            self.dulled[side] =
+                settled(self.dulled[side] + self.dulling * (sounding - self.dulled[side]));
             self.walls[side].push(self.dulled[side]);
 
             let [near_ear, far_ear] = &mut self.side_ears[side];
@@ -472,7 +479,9 @@ impl Immersion {
             let left = [(z[0] + m[0]) / 2.0, (z[1] - m[1]) / 2.0];
             let right = [(z[1] + m[1]) / 2.0, (m[0] - z[0]) / 2.0];
 
-            let renew = |old: &mut f64, new: f64| *old += self.renewal * (new - *old);
+            let renew = |old: &mut f64, new: f64| {
+                *old = settled(*old + self.renewal * (new - *old));
+            };
             renew(&mut bin.left_power, left[0].powi(2) + left[1].powi(2));
             renew(&mut bin.right_power, right[0].powi(2) + right[1].powi(2));
             renew(&mut bin.cross[0], left[0] * right[0] + left[1] * right[1]);
@@ -691,6 +700,26 @@ mod tests {
         stage.reset();
         let after = play(&mut stage, &original[..512], IMMERSIVE);
         assert_eq!(after, original[..512], "plays at once after a seek");
+    }
+
+    #[test]
+    fn silence_leaves_nothing_behind_to_compute() {
+        let mut stage = Immersion::new(RATE);
+        let both = Modes {
+            immersive: true,
+            backing_vocals: true,
+        };
+        play(&mut stage, &noise(16_384), both);
+        let out = play(&mut stage, &vec![0.0; 44_100 * 2 * 8], both);
+        assert_eq!(out[out.len() - 2..], [0.0, 0.0]);
+        assert_eq!(stage.room.dulled, [0.0; 2]);
+        assert!(stage.bins.iter().all(|bin| {
+            [bin.left_power, bin.right_power, bin.cross[0], bin.cross[1]]
+                .iter()
+                .all(|kept| *kept == 0.0 || kept.is_normal())
+        }));
+        let ears = stage.room.side_ears.iter().flatten();
+        assert!(ears.clone().all(|ear| ear.y1 == 0.0));
     }
 
     #[test]

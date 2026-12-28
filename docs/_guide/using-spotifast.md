@@ -821,6 +821,29 @@ Volume mixers show the stream as **Spotifast**, with its icon, playing
 **Spotify playback**, on PipeWire and PulseAudio. The mixer remembers its
 volume for Spotifast alone.
 
+## Listening modes
+
+The headphones button in the player bar, or **Settings > Listening modes**,
+switches two modes for music playing on this computer. They work with Spotify
+songs and local files, together or apart, and with the equalizer. They change
+the sound as it plays and never the files.
+
+- **Immersive** spreads the music around you. It keeps what both channels
+  share, usually the lead vocal, bass and drums, in front, moves sounds at the
+  sides out to virtual speakers, and puts reverb and wide sounds behind you.
+  It is made for headphones. This is not Dolby Atmos: a stereo song does not
+  say where each instrument belongs, so the layers are worked out from how the
+  channels differ. It has no effect while the mini player is set to mono.
+- **Backing vocals** raises what is off centre in the vocal range and lowers
+  what is in the middle. Voices recorded wide around a centred lead come
+  forward. Guitars and keyboards at the sides come forward too, and backing
+  vocals in the middle do not.
+
+The button gives way when the window is narrow. It is hidden while Spotifast
+cannot change the sound. With Soloist on Windows, that is while Soloist plays a
+Spotify song: the modes still work for local files, which the built-in player
+plays.
+
 ## Listening activity
 
 The people button in the top bar opens what the people you follow on Spotify

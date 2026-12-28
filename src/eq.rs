@@ -5,11 +5,14 @@
 //! them once per packet and rebuilds filters only after changes.
 //!
 //! This stage does not clip boosted samples. `vis::Tapped` limits the signal
-//! later, after accounting for output volume.
+//! later, after accounting for output volume. The listening modes in
+//! `crate::immersion` run between the bands and the balance.
 
 use std::sync::{Arc, Mutex};
 
 use librespot_playback::{NUM_CHANNELS, SAMPLE_RATE};
+
+use crate::immersion::{Immersion, Modes};
 
 /// The centre frequencies, Winamp's, in hertz.
 pub const BANDS: [f32; 10] = [
@@ -23,9 +26,9 @@ const FLAT: f32 = 0.05;
 /// combined response meet them; a guard, not a target.
 const SOLVED_LIMIT: f64 = 36.0;
 
-/// Equalizer, preamp, balance, and mono settings.
+/// Equalizer, preamp, listening mode, balance, and mono settings.
 ///
-/// Balance and mono apply even when the equalizer is off.
+/// The modes, balance and mono apply even when the equalizer is off.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EqSettings {
     pub on: bool,
@@ -35,6 +38,7 @@ pub struct EqSettings {
     /// -1 is all left, 1 all right.
     pub balance: f32,
     pub mono: bool,
+    pub modes: Modes,
 }
 
 impl Default for EqSettings {
@@ -45,6 +49,7 @@ impl Default for EqSettings {
             bands_db: [0.0; 10],
             balance: 0.0,
             mono: false,
+            modes: Modes::default(),
         }
     }
 }
@@ -421,6 +426,8 @@ pub struct Processor {
     /// One chain per channel; a band at flat is left out of the chain.
     chains: Vec<Vec<Biquad>>,
     gain: f64,
+    /// Made the first time a listening mode is on, and kept to fade it out.
+    immersion: Option<Box<Immersion>>,
 }
 
 impl Processor {
@@ -436,6 +443,7 @@ impl Processor {
             applied: EqSettings::default(),
             chains: vec![Vec::new(); NUM_CHANNELS as usize],
             gain: 1.0,
+            immersion: None,
         };
         processor.rebuild();
         processor
@@ -456,6 +464,9 @@ impl Processor {
             filter.y1 = 0.0;
             filter.y2 = 0.0;
         }
+        if let Some(immersion) = &mut self.immersion {
+            immersion.reset();
+        }
     }
 
     /// Runs interleaved stereo samples through the equalizer, in place.
@@ -475,6 +486,9 @@ impl Processor {
         if wanted != self.applied {
             self.applied = wanted;
             self.rebuild();
+            if wanted.modes.any() && self.immersion.is_none() {
+                self.immersion = Some(Box::new(Immersion::new(self.sample_rate)));
+            }
         }
     }
 
@@ -492,12 +506,9 @@ impl Processor {
         let shaping = self.applied.on && !(self.chains[0].is_empty() && self.gain == 1.0);
         let gains = self.applied.channel_gains();
         let placing = self.applied.mono || gains != [1.0, 1.0];
-        if !shaping && !placing {
-            return;
-        }
         let channels = self.chains.len();
-        for frame in samples.chunks_exact_mut(channels) {
-            if shaping {
+        if shaping {
+            for frame in samples.chunks_exact_mut(channels) {
                 for (sample, chain) in frame.iter_mut().zip(self.chains.iter_mut()) {
                     let mut y = *sample * self.gain;
                     for filter in chain.iter_mut() {
@@ -506,6 +517,17 @@ impl Processor {
                     *sample = y;
                 }
             }
+        }
+        if let Some(immersion) = &mut self.immersion {
+            let mut modes = self.applied.modes;
+            // In mono there is nowhere to place anything.
+            modes.immersive &= !self.applied.mono;
+            immersion.process(samples, modes);
+        }
+        if !placing {
+            return;
+        }
+        for frame in samples.chunks_exact_mut(channels) {
             if self.applied.mono && frame.len() == 2 {
                 let middle = (frame[0] + frame[1]) / 2.0;
                 frame[0] = middle;
@@ -629,6 +651,23 @@ mod tests {
             .balance,
             1.0
         );
+    }
+
+    #[test]
+    fn a_listening_mode_works_with_the_equalizer_off_and_leaves_cleanly() {
+        let shared = shared();
+        let mut processor = Processor::new(shared.clone());
+        shared.lock().unwrap().modes.backing_vocals = true;
+        let original = tone(1000.0, 16_384);
+        let mut samples = original.clone();
+        processor.process(&mut samples);
+        assert!(rms(&samples[16_384..]) < rms(&original[16_384..]) * 0.7);
+
+        shared.lock().unwrap().modes.backing_vocals = false;
+        processor.process(&mut original.clone());
+        let mut samples = original.clone();
+        processor.process(&mut samples);
+        assert_eq!(samples, original);
     }
 
     /// Every preset, played, meets its sliders at every band's centre,

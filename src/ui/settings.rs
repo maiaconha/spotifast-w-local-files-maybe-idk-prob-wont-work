@@ -2300,6 +2300,47 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         });
     }
 
+    let listening = gettext(locale, "Listening modes");
+    let listening_rows = [
+        RowText::new(
+            gettext(locale, "Immersive"),
+            gettext(
+                locale,
+                "Spreads the music around you in layers. Made for headphones; it simulates surround sound from the stereo recording.",
+            ),
+        ),
+        RowText::new(
+            gettext(locale, "Backing vocals"),
+            gettext(
+                locale,
+                "Brings forward the voices at the sides and lowers the lead in the middle. Instruments at the sides come forward too.",
+            ),
+        ),
+    ];
+    if audio_processing && section_matches(&needle, &listening, &listening_rows) {
+        any_visible = true;
+        section(ui, &palette, &listening, |ui| {
+            for (row, mut on, action) in [
+                (
+                    &listening_rows[0],
+                    app.settings.immersive,
+                    Action::ToggleImmersive,
+                ),
+                (
+                    &listening_rows[1],
+                    app.settings.backing_vocals,
+                    Action::ToggleBackingVocals,
+                ),
+            ] {
+                filtered_row(ui, &palette, &needle, &listening, row, |ui| {
+                    if widgets::switch(ui, &palette, &row.title, &mut on).changed() {
+                        app.actions.push(action);
+                    }
+                });
+            }
+        });
+    }
+
     let equalizer = gettext(locale, "Equalizer");
     let equalizer_rows = [
         RowText::new(

@@ -390,31 +390,130 @@ fn section(
     ui.add_space(8.0);
 }
 
-/// What the local files row says: the folder and how many songs it holds,
-/// or what a folder is for.
-fn local_files_detail(app: &App) -> String {
+/// What the local files folders hold, or what adding one is for.
+fn local_files_status(app: &App) -> String {
     let locale = app.locale;
-    let Some(folder) = app.settings.local_files_folder() else {
+    if app.local_sources().is_empty() {
         return gettext(
             locale,
-            "Play the local files your playlists list from a folder on this computer.",
+            "Songs in its subfolders are found too. MP3, WAV, M4A and FLAC files play.",
         )
         .into_owned();
-    };
-    let folder = folder.display().to_string();
-    match &app.local_files {
-        Some((_, uris)) => ngettext(
-            locale,
-            // Translators: {count} is a number of songs, {folder} a folder on this computer.
-            "{count} song in {folder}",
-            "{count} songs in {folder}",
-            uris.len() as u32,
-        )
-        .replace("{count}", &uris.len().to_string())
-        .replace("{folder}", &folder),
-        // Translators: {folder} is a folder on this computer.
-        None => gettext(locale, "Looking for songs in {folder}…").replace("{folder}", &folder),
     }
+    let files = app.local_files.as_ref();
+    let count = files.map_or(0, |files| files.len());
+    let mut status = ngettext(
+        locale,
+        // Translators: {count} is a number of songs found in the folders on this computer.
+        "{count} song found.",
+        "{count} songs found.",
+        count as u32,
+    )
+    .replace("{count}", &count.to_string());
+    if app.local_scan.pending() {
+        status.push(' ');
+        status.push_str(&gettext(locale, "Still looking…"));
+    }
+    let left_out = files.map_or(0, |files| files.left_out());
+    if left_out > 0 {
+        status.push(' ');
+        status.push_str(
+            &ngettext(
+                locale,
+                // Translators: Files beside a folder this computer does not let Spotifast read.
+                "{count} beside a protected folder can't play. Move it to a folder of its own.",
+                "{count} beside a protected folder can't play. Move them to a folder of their own.",
+                left_out as u32,
+            )
+            .replace("{count}", &left_out.to_string()),
+        );
+    }
+    status
+}
+
+/// The local files folders, laid out as in Spotify's own settings: a switch
+/// for all of them, then one for each, and the button that adds another.
+/// Returns whether the search left any row to show.
+fn local_files_section(app: &mut App, ui: &mut egui::Ui, needle: &str) -> bool {
+    let palette = app.palette;
+    let locale = app.locale;
+    let title = gettext(locale, "Library preferences");
+    let held = app.settings.local_files.clone();
+    let mut files = held.clone();
+    let standard = app.standard_folders.clone();
+    let shown = |path: &std::path::Path| path.display().to_string();
+    let master = RowText::new(
+        gettext(locale, "Local audio files"),
+        gettext(locale, "Show local audio files in your library."),
+    );
+    let downloads = RowText::new(
+        // Translators: The Downloads folder on this computer.
+        gettext(locale, "Downloads"),
+        standard.downloads.as_deref().map(shown).unwrap_or_default(),
+    )
+    .when(files.show && standard.downloads.is_some());
+    let music = RowText::new(
+        // Translators: The Music folder on this computer.
+        gettext(locale, "Music library"),
+        standard.music.as_deref().map(shown).unwrap_or_default(),
+    )
+    .when(files.show && standard.music.is_some());
+    let added: Vec<RowText<'static>> = held
+        .folders
+        .iter()
+        .map(|folder| RowText::new(folder.path.clone(), "").when(files.show))
+        .collect();
+    let add_source = gettext(locale, "Add a source");
+    let more = RowText::new(add_source.clone(), local_files_status(app)).when(files.show);
+    let fixed = [master, downloads, music, more];
+    if !section_matches(needle, &title, &fixed) && !section_matches(needle, &title, &added) {
+        return false;
+    }
+    let [master, downloads, music, more] = &fixed;
+    section(ui, &palette, &title, |ui| {
+        filtered_row(ui, &palette, needle, &title, master, |ui| {
+            widgets::switch(ui, &palette, &master.title, &mut files.show);
+        });
+        filtered_row(ui, &palette, needle, &title, downloads, |ui| {
+            widgets::switch(ui, &palette, &downloads.title, &mut files.downloads);
+        });
+        filtered_row(ui, &palette, needle, &title, music, |ui| {
+            widgets::switch(ui, &palette, &music.title, &mut files.music);
+        });
+        let mut removed = None;
+        for (index, row) in added.iter().enumerate() {
+            filtered_row_sized(ui, &palette, needle, &title, row, 130.0, |ui| {
+                // The control area lays out right-to-left.
+                ui.spacing_mut().item_spacing.x = 6.0;
+                let folder = &mut files.folders[index];
+                widgets::switch(ui, &palette, &row.title, &mut folder.on);
+                let button = |ui: &mut egui::Ui, icon, label: &str| {
+                    theme::icon_button(ui, icon, 16.0, palette.secondary, palette.text, label)
+                        .clicked()
+                };
+                if button(ui, Icon::Trash, &gettext(locale, "Remove")) {
+                    removed = Some(index);
+                }
+                if button(ui, Icon::ExternalLink, &gettext(locale, "Open folder")) {
+                    app.actions
+                        .push(Action::OpenLocalFolder(row.title.as_ref().into()));
+                }
+            });
+        }
+        if let Some(index) = removed {
+            files.folders.remove(index);
+        }
+        let width = theme::soft_button_width(ui, &add_source) + 16.0;
+        filtered_row_sized(ui, &palette, needle, &title, more, width, |ui| {
+            if theme::pill_button(ui, &palette, &add_source, false).clicked() {
+                app.actions.push(Action::ChooseLocalFilesFolder);
+            }
+        });
+    });
+    if files != held {
+        app.actions.push(Action::SetLocalFiles(files));
+    }
+    true
 }
 
 /// Soloist supplies audio, while this separate Spotify approval supplies
@@ -475,6 +574,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     ui.add_space(4.0);
     #[cfg(feature = "demo")]
     if let Some(filter) = app.winamp.demo_settings_filter.take() {
+        let filter = gettext(app.locale, filter).into_owned();
         ui.data_mut(|data| data.insert_temp(egui::Id::unique(SETTINGS_FILTER_ID), filter));
     }
     let mut filter = ui
@@ -835,7 +935,6 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             ),
         )
         .when(cfg!(target_os = "macos")),
-        RowText::new(gettext(locale, "Local files"), local_files_detail(app)),
         RowText::new(
             show_in_dock.clone(),
             gettext(
@@ -852,7 +951,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         .when(!cfg!(target_os = "macos")),
         RowText::new(start_with_computer.clone(), start_detail).when(start_available),
     ];
-    for index in [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 12] {
+    for index in [0, 1, 2, 3, 4, 5, 7, 8, 9, 10] {
         playback_rows[index].available &= built_in;
     }
     if section_matches(&needle, &playback, &playback_rows) {
@@ -992,7 +1091,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             });
             // Applied by the app's next pass (App::sync_dock_icon).
             #[cfg(target_os = "macos")]
-            filtered_row(ui, &palette, &needle, &playback, &playback_rows[13], |ui| {
+            filtered_row(ui, &palette, &needle, &playback, &playback_rows[12], |ui| {
                 if widgets::switch(
                     ui,
                     &palette,
@@ -1022,7 +1121,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     &palette,
                     &needle,
                     &playback,
-                    &playback_rows[14],
+                    &playback_rows[13],
                     choices_width,
                     |ui| {
                         let mut choose = |ui: &mut egui::Ui, icon: TrayIcon, label: &str| {
@@ -1066,7 +1165,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     &palette,
                     &needle,
                     &playback,
-                    &playback_rows[15],
+                    &playback_rows[14],
                     start_choice,
                 );
             }
@@ -1100,52 +1199,6 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     }
                 });
             });
-            let choose_folder = gettext(locale, "Choose folder");
-            let remove_folder = gettext(locale, "Remove");
-            let has_folder = app.settings.local_files_folder().is_some();
-            // Pill buttons are a little wider than soft ones; the open
-            // button carries an icon. Narrow windows put them under the text.
-            let pill_width = |label: &str| theme::soft_button_width(ui, label) + 16.0;
-            let folder_controls_width = pill_width(&choose_folder)
-                + if has_folder {
-                    pill_width(&remove_folder)
-                        + theme::soft_button_width(ui, &open_folder)
-                        + 22.0
-                        + 12.0
-                } else {
-                    0.0
-                };
-            filtered_row_sized(
-                ui,
-                &palette,
-                &needle,
-                &playback,
-                &playback_rows[12],
-                folder_controls_width,
-                |ui| {
-                    // The control area lays out right-to-left: add the rightmost item first.
-                    ui.spacing_mut().item_spacing.x = 6.0;
-                    if has_folder {
-                        if theme::pill_button(ui, &palette, &remove_folder, false).clicked() {
-                            app.actions.push(Action::ForgetLocalFilesFolder);
-                        }
-                        if theme::soft_button(
-                            ui,
-                            &palette,
-                            Some(Icon::ExternalLink),
-                            &open_folder,
-                            false,
-                        )
-                        .clicked()
-                        {
-                            app.actions.push(Action::OpenLocalFilesFolder);
-                        }
-                    }
-                    if theme::pill_button(ui, &palette, &choose_folder, false).clicked() {
-                        app.actions.push(Action::ChooseLocalFilesFolder);
-                    }
-                },
-            );
             filtered_row(ui, &palette, &needle, &playback, &playback_rows[8], |ui| {
                 // The control area lays out right-to-left: add the rightmost item first.
                 ui.horizontal(|ui| {
@@ -1197,6 +1250,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             }
         });
     }
+
+    any_visible |= local_files_section(app, ui, &needle);
 
     let appearance = gettext(locale, "Appearance");
     let theme_title = gettext(locale, "Theme");

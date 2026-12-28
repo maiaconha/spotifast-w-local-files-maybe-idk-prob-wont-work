@@ -273,6 +273,7 @@ fn single_song(play: &crate::api::PlayRequest, autoplay: bool) -> Option<&str> {
     };
     let id = uri.strip_prefix("spotify:track:")?;
     (autoplay
+        && !play.ends_the_list
         && !id.is_empty()
         && !id.contains(':')
         && play.position_ms == 0
@@ -612,6 +613,14 @@ mod tests {
             assert!(commands(&remote_play(play.clone()), true).is_none());
             assert!(shuffle_play_commands(&play, true).is_none());
         }
+    }
+
+    #[test]
+    fn a_song_before_a_local_file_ends_without_autoplay() {
+        let mut play = crate::api::PlayRequest::tracks(vec!["spotify:track:one".into()]);
+        assert!(commands(&remote_play(play.clone()), true).is_some());
+        play.ends_the_list = true;
+        assert!(commands(&remote_play(play), true).is_none());
     }
 
     /// The setting reaches the route through the client the backend keeps.

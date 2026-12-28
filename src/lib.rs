@@ -16,6 +16,9 @@ pub mod demo;
 pub mod device_history;
 pub mod emoji;
 pub mod eq;
+pub mod file_drag;
+#[cfg(windows)]
+pub mod file_drag_out;
 pub mod history;
 pub mod http;
 #[cfg(target_os = "linux")]
@@ -25,6 +28,7 @@ pub mod images;
 pub mod liked;
 pub mod limiter;
 pub mod link;
+pub mod local_files;
 pub mod local_tags;
 pub mod look;
 pub mod lyrics;

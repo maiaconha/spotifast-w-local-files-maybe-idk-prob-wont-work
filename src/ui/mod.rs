@@ -11,6 +11,7 @@ pub mod home;
 mod keys;
 pub mod library;
 mod line;
+pub(crate) mod local_files;
 pub mod login;
 mod lyrics;
 pub mod new_releases;
@@ -121,9 +122,57 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     modals(app, ctx);
     update::show(app, ctx);
     widgets::drag_ghost(ctx, &app.palette, app.locale);
+    refuse_dropped_files(app, ctx);
+    #[cfg(windows)]
+    drag_files_out(app, ctx);
     toasts(app, ctx, theme::PLAYER_BAR_HEIGHT + 16.0);
     caption_buttons(ui, &app.palette, app.locale);
     fastframe_titlebar::resize(ui);
+}
+
+/// Local songs dragged off the window become their files, for a folder or
+/// another program to copy. Back over the window they are songs again.
+#[cfg(windows)]
+fn drag_files_out(app: &App, ctx: &Context) {
+    if !ctx.input(|input| input.pointer.primary_down()) {
+        return;
+    }
+    let Some(track) = egui::DragAndDrop::payload::<crate::model::DragTrack>(ctx) else {
+        return;
+    };
+    if crate::file_drag_out::over_own_window() {
+        return;
+    }
+    let files: Vec<_> = track
+        .items
+        .iter()
+        .filter_map(|item| app.local_file(item.uri()))
+        .collect();
+    if !files.is_empty()
+        && crate::file_drag_out::copy_out(&files) == crate::file_drag_out::Outcome::Ended
+    {
+        egui::DragAndDrop::clear_payload(ctx);
+        ctx.stop_dragging();
+    }
+    ctx.request_repaint();
+}
+
+/// Files dropped where no playlist took them get an answer, not silence.
+fn refuse_dropped_files(app: &mut App, ctx: &Context) {
+    let taken = app
+        .actions
+        .iter()
+        .any(|action| matches!(action, Action::InsertFilesInPlaylist { .. }));
+    let files: Vec<std::path::PathBuf> = ctx.input(|input| {
+        let files = input.raw.dropped_files.iter();
+        files
+            .map(|file| file.path().to_path_buf())
+            .filter(|path| !crate::winamp::is_skin_file(path))
+            .collect()
+    });
+    if !taken && !files.is_empty() {
+        app.refuse_dropped_files(files.iter().any(|path| crate::local_files::is_audio(path)));
+    }
 }
 
 /// Everything drawn over the page, whichever view is under it: the device
@@ -331,6 +380,12 @@ fn page_tint(app: &mut App) -> Option<Color32> {
                 .accent_from_art
                 .then_some(Color32::from_rgb(0x50, 0x38, 0xc8));
         }
+        Page::LocalFiles => {
+            return app
+                .settings
+                .accent_from_art
+                .then_some(Color32::from_rgb(0x40, 0x00, 0xf4));
+        }
         _ => None,
     };
     if !app.settings.accent_from_art && image.is_some() {
@@ -412,6 +467,7 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                                 Page::NewReleases => new_releases::page(app, ui),
                                 Page::Search => search::show(app, ui),
                                 Page::LikedSongs => collection::liked(app, ui),
+                                Page::LocalFiles => local_files::show(app, ui),
                                 Page::Albums | Page::Artists | Page::Podcasts | Page::Episodes => {
                                     library::show(app, ui, page)
                                 }

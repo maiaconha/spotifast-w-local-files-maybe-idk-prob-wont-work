@@ -597,8 +597,8 @@ pub struct TableCache {
     pub needle: String,
     pub items_revision: u64,
     pub user_names_revision: u64,
-    /// Which scan of the local files folder decided the playable rows.
-    pub local_files: usize,
+    /// Which scan of the local files folders decided the playable rows.
+    pub local_files: u64,
     /// The play counts a plays sort ordered by, from `plays_order`, so it
     /// redoes itself as counts arrive or change.
     pub plays_order: u64,
@@ -692,11 +692,22 @@ pub struct ViewOptions<'a> {
     pub plays_shown_rows: bool,
 }
 
-/// Tells one scan of the local files folder from another.
-fn local_files_scan(app: &App) -> usize {
-    app.local_files
-        .as_ref()
-        .map_or(0, |(_, uris)| Arc::as_ptr(uris) as usize)
+/// Tells one scan of the local files folders from another.
+fn local_files_scan(app: &App) -> u64 {
+    app.local_files.as_ref().map_or(0, |files| files.id())
+}
+
+/// How the page sorts its table. Local Files starts with the newest, as
+/// Spotify's own app does.
+pub(super) fn page_sort(app: &App, page: &Page) -> Option<TableSort> {
+    let newest = TableSort {
+        column: SortColumn::Added,
+        ascending: false,
+    };
+    app.table_sorts
+        .get(page)
+        .copied()
+        .or_else(|| (*page == Page::LocalFiles).then_some(newest))
 }
 
 /// The page's rows as `view` shows them, cached per page and rebuilt only
@@ -822,6 +833,7 @@ mod column {
     pub const ALBUM: &str = "album";
     pub const ADDED_BY: &str = "added_by";
     pub const ADDED: &str = "added";
+    pub const FILE_DATE: &str = "file_date";
     pub const PLAYS: &str = "plays";
     pub const HEART: &str = "heart";
     pub const DURATION: &str = "duration";
@@ -839,17 +851,18 @@ const HEADER_GAP: f32 = 12.0;
 /// A heading's title, as `song_columns` names it; `None` for a column
 /// without one, or whose heading is a glyph.
 fn column_title(locale: Locale, key: &str, sort: Option<TableSort>) -> Option<Cow<'static, str>> {
-    let heading = |text| pgettext(locale, "column heading", text);
     match key {
         // The Title heading also stands for the artist sort it leads to.
         column::TITLE if sort.is_some_and(|sort| sort.column == SortColumn::Artist) => {
             Some(pgettext(locale, "column heading", "ARTIST"))
         }
-        column::TITLE => Some(heading("TITLE")),
-        column::ALBUM => Some(heading("ALBUM")),
-        column::ADDED_BY => Some(heading("ADDED BY")),
-        column::ADDED => Some(heading("DATE ADDED")),
-        column::PLAYS => Some(heading("PLAYS")),
+        column::TITLE => Some(pgettext(locale, "column heading", "TITLE")),
+        column::ALBUM => Some(pgettext(locale, "column heading", "ALBUM")),
+        column::ADDED_BY => Some(pgettext(locale, "column heading", "ADDED BY")),
+        column::ADDED => Some(pgettext(locale, "column heading", "DATE ADDED")),
+        // Translators: The day a music file on this computer was last changed.
+        column::FILE_DATE => Some(pgettext(locale, "column heading", "FILE DATE")),
+        column::PLAYS => Some(pgettext(locale, "column heading", "PLAYS")),
         _ => None,
     }
 }
@@ -860,6 +873,10 @@ fn column_title(locale: Locale, key: &str, sort: Option<TableSort>) -> Option<Co
 const ALBUM_FROM: f32 = 560.0;
 const ADDED_FROM: f32 = 760.0;
 const ADDED_BY_FROM: f32 = 920.0;
+const FILE_DATE_FROM: f32 = 920.0;
+/// Two dates side by side, neither of them recent: a full date is far wider
+/// in some languages than in English.
+const FULL_DATE_WIDTH: f32 = 144.0;
 const PLAYS_FROM: f32 = 560.0;
 
 /// The narrowest table that shows a column needing more than `width`:
@@ -877,6 +894,7 @@ fn sort_key(column: SortColumn) -> &'static str {
         SortColumn::Album => column::ALBUM,
         SortColumn::AddedBy => column::ADDED_BY,
         SortColumn::Added => column::ADDED,
+        SortColumn::FileDate => column::FILE_DATE,
         SortColumn::Plays => column::PLAYS,
         SortColumn::Duration => column::DURATION,
     }
@@ -890,6 +908,7 @@ fn sort_column(key: &str) -> Option<SortColumn> {
         column::ALBUM => SortColumn::Album,
         column::ADDED_BY => SortColumn::AddedBy,
         column::ADDED => SortColumn::Added,
+        column::FILE_DATE => SortColumn::FileDate,
         column::PLAYS => SortColumn::Plays,
         column::DURATION => SortColumn::Duration,
         _ => return None,
@@ -978,9 +997,28 @@ fn song_columns(
                     .unwrap_or_default()
                     .into_owned(),
             )
-            .width(120.0)
+            .width(if table.page == Page::LocalFiles {
+                FULL_DATE_WIDTH
+            } else {
+                120.0
+            })
             .min_width(60.0)
             .hide_below(wider_than(ADDED_FROM))
+            .sortable()
+            .painted(),
+        );
+    }
+    if table.page == Page::LocalFiles {
+        columns.push(
+            Column::new(
+                column::FILE_DATE,
+                column_title(locale, column::FILE_DATE, sort)
+                    .unwrap_or_default()
+                    .into_owned(),
+            )
+            .width(FULL_DATE_WIDTH)
+            .min_width(60.0)
+            .hide_below(wider_than(FILE_DATE_FROM))
             .sortable()
             .painted(),
         );
@@ -1709,6 +1747,8 @@ impl fastframe_ui::TableDelegate for SongRows<'_, '_> {
             column::ALBUM => widgets::album_cell(ui, cell.id, app, &track_row, &look, trimmed),
             column::ADDED_BY => widgets::added_by_cell(ui, app, &palette, &track_row, trimmed),
             column::ADDED => widgets::added_cell(ui, app, &track_row, full),
+            // Local Files keeps the file's date where others keep the adder.
+            column::FILE_DATE => widgets::date_cell(ui, app, track_row.added_by, full),
             column::PLAYS => widgets::plays_cell(ui, app, &track_row, full),
             // Centred in the cell, drawn without a Ui (`Button::show_at`):
             // a row moving aside for a drop only moves the rect.
@@ -1736,7 +1776,7 @@ fn table_contents(app: &mut App, ui: &mut egui::Ui, table: Table<'_>) {
     let palette = app.palette;
     let locale = app.locale;
     let needle = table.filter.trim().to_lowercase();
-    let sort = app.table_sorts.get(&table.page).copied();
+    let sort = page_sort(app, &table.page);
     let entry = prepare_table_view(
         ui,
         app,
@@ -1792,9 +1832,15 @@ fn table_contents(app: &mut App, ui: &mut egui::Ui, table: Table<'_>) {
         } else {
             0.0
         };
+    // Files from the file manager drop between the rows as songs do.
+    let files = move_playlist
+        .as_ref()
+        .filter(|_| app.dialog.is_none())
+        .and_then(|_| crate::file_drag::songs(ui.ctx()));
     let move_slot = move_playlist.as_ref().and_then(|playlist_id| {
         let held = egui::DragAndDrop::payload::<DragTrack>(ui.ctx());
         if held.is_none()
+            && files.is_none()
             && !egui::DragAndDrop::has_payload_of_type::<crate::model::DragAlbum>(ui.ctx())
         {
             return None;
@@ -1805,12 +1851,13 @@ fn table_contents(app: &mut App, ui: &mut egui::Ui, table: Table<'_>) {
         {
             return None;
         }
-        if !ui.rect_contains_pointer(ui.clip_rect()) {
+        if files.is_none() && !ui.rect_contains_pointer(ui.clip_rect()) {
             return None;
         }
-        let pos = ui
-            .ctx()
-            .pointer_latest_pos()
+        let pos = files
+            .as_ref()
+            .map(|files| files.pos)
+            .or_else(|| ui.ctx().pointer_latest_pos())
             .filter(|pos| ui.clip_rect().contains(*pos))?;
         let row = (pos.y - list_top) / row_height;
         // The blank space after the final row accepts an append, including
@@ -2096,6 +2143,9 @@ fn table_contents(app: &mut App, ui: &mut egui::Ui, table: Table<'_>) {
     {
         widgets::scroll_during_drag(ui);
     }
+    if let Some(files) = files.as_ref().filter(|files| files.dropped.is_empty()) {
+        widgets::scroll_near_edges(ui, files.pos);
+    }
     if let Some(arrived) = arrived {
         ui.scroll_with_delta_animation(
             vec2(0.0, -arrived * row_height),
@@ -2163,7 +2213,9 @@ fn table_contents(app: &mut App, ui: &mut egui::Ui, table: Table<'_>) {
             y,
             egui::Stroke::new(2.0, palette.accent),
         );
-        if ui.input(|input| input.pointer.button_released(egui::PointerButton::Primary))
+        let dropped = files.map(|files| files.dropped).unwrap_or_default();
+        if (!dropped.is_empty()
+            || ui.input(|input| input.pointer.button_released(egui::PointerButton::Primary)))
             && let Some(playlist_id) = move_playlist
         {
             let to = if finite.is_some() {
@@ -2171,7 +2223,13 @@ fn table_contents(app: &mut App, ui: &mut egui::Ui, table: Table<'_>) {
             } else {
                 table.row_offset.saturating_add(slot as u32)
             };
-            if egui::DragAndDrop::has_payload_of_type::<DragTrack>(ui.ctx())
+            if !dropped.is_empty() {
+                app.actions.push(Action::InsertFilesInPlaylist {
+                    playlist_id,
+                    position: to,
+                    files: dropped,
+                });
+            } else if egui::DragAndDrop::has_payload_of_type::<DragTrack>(ui.ctx())
                 && let Some(track) = egui::DragAndDrop::take_payload::<DragTrack>(ui.ctx())
             {
                 // The slot is Spotify's insert_before, exactly what the
@@ -2778,7 +2836,7 @@ fn next_sort(sort: Option<TableSort>, column: SortColumn) -> Option<TableSort> {
 /// The indices of `items` as a view presents them: filtered by `needle`
 /// (already lowercased), then ordered by `sort`. Sorting by plays reads
 /// `play_counts`; a song without a count sorts after every counted one.
-fn view_indices(
+pub(super) fn view_indices(
     items: &[TableItem],
     play_counts: &HashMap<String, u64>,
     needle: &str,
@@ -2834,14 +2892,18 @@ fn view_indices(
                 });
             }
             SortColumn::Album => sort_by_album(&mut visible, sort.ascending, items),
-            SortColumn::AddedBy => sort_by_text_key(&mut visible, sort.ascending, |index| {
-                items[index]
-                    .2
-                    .as_ref()
-                    .map(|adder| adder.name.as_str())
-                    .unwrap_or_default()
-                    .to_lowercase()
-            }),
+            // The file's date is where the adder's name is, and is written
+            // so that dates sort as text.
+            SortColumn::AddedBy | SortColumn::FileDate => {
+                sort_by_text_key(&mut visible, sort.ascending, |index| {
+                    items[index]
+                        .2
+                        .as_ref()
+                        .map(|adder| adder.name.as_str())
+                        .unwrap_or_default()
+                        .to_lowercase()
+                })
+            }
             SortColumn::Plays => visible.sort_by_key(|&index| {
                 let count = play_counts.get(items[index].0.uri()).copied();
                 let count_key = count.unwrap_or_default();

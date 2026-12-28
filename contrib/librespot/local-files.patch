@@ -1,0 +1,815 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index a314c5e..98cd7aa 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -3495,9 +3495,12 @@ dependencies = [
+  "lazy_static",
+  "symphonia-bundle-flac",
+  "symphonia-bundle-mp3",
++ "symphonia-codec-aac",
++ "symphonia-codec-alac",
+  "symphonia-codec-pcm",
+  "symphonia-codec-vorbis",
+  "symphonia-core",
++ "symphonia-format-isomp4",
+  "symphonia-format-ogg",
+  "symphonia-format-riff",
+  "symphonia-metadata",
+@@ -3527,6 +3530,27 @@ dependencies = [
+  "symphonia-metadata",
+ ]
+ 
++[[package]]
++name = "symphonia-codec-aac"
++version = "0.5.5"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4c263845aa86881416849c1729a54c7f55164f8b96111dba59de46849e73a790"
++dependencies = [
++ "lazy_static",
++ "log",
++ "symphonia-core",
++]
++
++[[package]]
++name = "symphonia-codec-alac"
++version = "0.5.5"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "8413fa754942ac16a73634c9dfd1500ed5c61430956b33728567f667fdd393ab"
++dependencies = [
++ "log",
++ "symphonia-core",
++]
++
+ [[package]]
+ name = "symphonia-codec-pcm"
+ version = "0.5.5"
+@@ -3561,6 +3585,19 @@ dependencies = [
+  "log",
+ ]
+ 
++[[package]]
++name = "symphonia-format-isomp4"
++version = "0.5.5"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "243739585d11f81daf8dac8d9f3d18cc7898f6c09a259675fc364b382c30e0a5"
++dependencies = [
++ "encoding_rs",
++ "log",
++ "symphonia-core",
++ "symphonia-metadata",
++ "symphonia-utils-xiph",
++]
++
+ [[package]]
+ name = "symphonia-format-ogg"
+ version = "0.5.5"
+diff --git a/connect/src/spirc.rs b/connect/src/spirc.rs
+index 7aadf83..2cd17c3 100644
+--- a/connect/src/spirc.rs
++++ b/connect/src/spirc.rs
+@@ -1531,8 +1531,17 @@ impl SpircTask {
+                 }
+             }
+ 
++            // Spotify refuses the state of a device playing a local file, so
++            // the cluster still names the device that played before. That
++            // device only takes over when it plays; while it rests, a local
++            // file here, or one about to load, keeps playing.
++            let other_plays = cluster
++                .player_state
++                .as_ref()
++                .is_some_and(|state| state.is_playing && !state.is_paused);
+             let became_inactive = self.connect_state.is_active()
+-                && cluster.active_device_id != self.session.device_id();
++                && cluster.active_device_id != self.session.device_id()
++                && (other_plays || !self.holding_local_file());
+             if became_inactive {
+                 info!("device became inactive");
+                 self.handle_disconnect().await?;
+@@ -1555,6 +1564,24 @@ impl SpircTask {
+         Ok(())
+     }
+ 
++    /// Whether a local file plays here, or this device was activated a
++    /// moment ago and its load has not arrived yet.
++    fn holding_local_file(&self) -> bool {
++        let just_activated = self
++            .connect_state
++            .active_for()
++            .is_some_and(|active| active < Duration::from_secs(5));
++        // A paused local file also belongs here. A stale report of an
++        // idle Soloist device must not drop the file or its queue.
++        just_activated
++            || (!matches!(self.play_status, SpircPlayStatus::Stopped) && self.current_is_local())
++    }
++
++    fn current_is_local(&self) -> bool {
++        self.connect_state
++            .current_track(|track| track.uri.starts_with("spotify:local:"))
++    }
++
+     async fn handle_connect_state_request(
+         &mut self,
+         (request, sender): RequestReply,
+@@ -2465,6 +2492,9 @@ impl SpircTask {
+ 
+         let current_uri = self.connect_state.current_track(|t| &t.uri);
+         let id = SpotifyUri::from_uri(current_uri)?;
++        // Retire the previous request immediately. A late EndOfTrack
++        // must not advance the queue we have just loaded.
++        self.play_request_id = None;
+         self.player.load(id, start_playing, position_ms);
+ 
+         self.connect_state
+@@ -2490,6 +2520,12 @@ impl SpircTask {
+ 
+         self.connect_state.set_now(self.now_ms() as u64);
+ 
++        // Local files cannot be published to Connect. Their events still
++        // reach local subscribers, without a network wait for each seek.
++        if self.current_is_local() {
++            return Ok(());
++        }
++
+         self.connect_state
+             .send_state(&self.session)
+             .await
+diff --git a/connect/src/state.rs b/connect/src/state.rs
+index 45530e5..1726c83 100644
+--- a/connect/src/state.rs
++++ b/connect/src/state.rs
+@@ -424,6 +424,11 @@ impl ConnectState {
+         }
+     }
+ 
++    /// How long this device has been active.
++    pub(crate) fn active_for(&self) -> Option<std::time::Duration> {
++        self.active_since?.elapsed().ok()
++    }
++
+     pub fn set_active(&mut self, value: bool) {
+         if value {
+             if self.request.is_active {
+diff --git a/playback/Cargo.toml b/playback/Cargo.toml
+index 2a97b20..b5b02f1 100644
+--- a/playback/Cargo.toml
++++ b/playback/Cargo.toml
+@@ -85,7 +85,12 @@ symphonia = { version = "0.5", default-features = false, features = [
+     "mp3",
+     "ogg",
+     "vorbis",
+-    "flac"
++    "flac",
++    "wav",
++    "pcm",
++    "isomp4",
++    "aac",
++    "alac"
+ ] }
+ 
+ # Legacy Ogg container decoder for the passthrough decoder
+diff --git a/playback/src/decoder/symphonia_decoder.rs b/playback/src/decoder/symphonia_decoder.rs
+index 851b2ee..3409a09 100644
+--- a/playback/src/decoder/symphonia_decoder.rs
++++ b/playback/src/decoder/symphonia_decoder.rs
+@@ -26,6 +26,8 @@ pub struct SymphoniaDecoder {
+     stereo_gains: Option<Vec<[f64; 2]>>,
+     /// The packet as stereo, reused between packets.
+     stereo: Vec<f64>,
++    /// The rate the packets are decoded at.
++    rate: u32,
+     resampler: Option<Resampler>,
+     resampled_start_ms: Option<u32>,
+     resampled_frames: u64,
+@@ -79,22 +81,22 @@ impl SymphoniaDecoder {
+             DecoderError::SymphoniaDecoder("Could not retrieve sample rate".into())
+         })?;
+ 
+-        if !(8000..=384000).contains(&rate) {
+-            return Err(DecoderError::SymphoniaDecoder(format!(
+-                "Unsupported sample rate: {rate}"
+-            )));
++        // An MPEG-4 file can leave a high rate out: the first packet tells.
++        if rate != 0 {
++            check_rate(rate)?;
+         }
+ 
+-        let channels = decoder.codec_params().channels.ok_or_else(|| {
+-            DecoderError::SymphoniaDecoder("Could not retrieve channel configuration".into())
+-        })?;
+-        if channels.count() == 0 {
++        // An MPEG-4 file does not name its channels up front: the first packet
++        // tells, and until then it is taken to be stereo.
++        let channels = decoder.codec_params().channels;
++        if let Some(channels) = channels.filter(|channels| channels.count() == 0) {
+             return Err(DecoderError::SymphoniaDecoder(format!(
+                 "Unsupported number of channels: {channels}"
+             )));
+         }
+-        let stereo_gains =
+-            (channels.count() != NUM_CHANNELS as usize).then(|| stereo_gains(channels));
++        let stereo_gains = channels
++            .filter(|channels| channels.count() != NUM_CHANNELS as usize)
++            .map(stereo_gains);
+ 
+         Ok(Self {
+             probe_result,
+@@ -104,7 +106,10 @@ impl SymphoniaDecoder {
+             sample_buffer: None,
+             stereo_gains,
+             stereo: Vec::new(),
+-            resampler: Resampler::new(rate, SAMPLE_RATE, NUM_CHANNELS as usize),
++            rate,
++            resampler: (rate != 0)
++                .then(|| Resampler::new(rate, SAMPLE_RATE, NUM_CHANNELS as usize))
++                .flatten(),
+             resampled_start_ms: None,
+             resampled_frames: 0,
+         })
+@@ -299,6 +304,20 @@ impl AudioDecoder for SymphoniaDecoder {
+                         None => {
+                             let spec = *decoded.spec();
+                             let duration = decoded.capacity() as u64;
++                            // An MPEG-4 file has 16 bits for its rate, so one
++                            // above 65,535 Hz names another there, and playing
++                            // at that one would slow the song down.
++                            if self.rate != spec.rate {
++                                check_rate(spec.rate)?;
++                                self.rate = spec.rate;
++                                self.resampler =
++                                    Resampler::new(spec.rate, SAMPLE_RATE, NUM_CHANNELS as usize);
++                                self.resampled_start_ms = None;
++                                self.resampled_frames = 0;
++                            }
++                            // What is decoded counts, whatever the container says.
++                            self.stereo_gains = (spec.channels.count() != NUM_CHANNELS as usize)
++                                .then(|| stereo_gains(spec.channels));
+                             self.sample_buffer.insert(SampleBuffer::new(duration, spec))
+                         }
+                     };
+@@ -340,6 +359,15 @@ impl AudioDecoder for SymphoniaDecoder {
+     }
+ }
+ 
++fn check_rate(rate: u32) -> DecoderResult<()> {
++    if (8000..=384000).contains(&rate) {
++        return Ok(());
++    }
++    Err(DecoderError::SymphoniaDecoder(format!(
++        "Unsupported sample rate: {rate}"
++    )))
++}
++
+ /// How much of each channel, in decoding order, goes to the left and the right.
+ ///
+ /// Mono plays at full level on both sides. A wider layout follows the usual
+@@ -438,6 +466,35 @@ mod tests {
+         packets
+     }
+ 
++    /// The rate field of an MPEG-4 file ends at 65,535 Hz. For a file above
++    /// it some encoders write half the rate there, others nothing.
++    #[test]
++    fn a_high_rate_m4a_plays_at_the_rate_it_is_decoded_at() {
++        let original = include_bytes!("testdata/alac-96000.m4a");
++        let entry = original
++            .windows(4)
++            .rposition(|name| name == b"stsd")
++            .and_then(|stsd| {
++                let alac = original[stsd..]
++                    .windows(4)
++                    .position(|name| name == b"alac")?;
++                Some(stsd + alac)
++            })
++            .unwrap();
++        for named in [0u32, 44100, 48000] {
++            let mut input = original.to_vec();
++            input[entry + 28..entry + 32].copy_from_slice(&(named << 16).to_be_bytes());
++            let mut hint = Hint::new();
++            hint.with_extension("m4a");
++            let mut decoder = SymphoniaDecoder::new(Cursor::new(input), hint).unwrap();
++            let frames: usize = decode_remaining(&mut decoder)
++                .iter()
++                .map(|(_, samples)| samples.len() / 2)
++                .sum();
++            assert_eq!(frames, 22050, "half a second, named {named} Hz");
++        }
++    }
++
+     #[test]
+     fn native_rate_flac_keeps_the_existing_decode_path() {
+         let mut decoder = decoder(44100);
+diff --git a/playback/src/decoder/testdata/README.md b/playback/src/decoder/testdata/README.md
+index 68f421a..f487d13 100644
+--- a/playback/src/decoder/testdata/README.md
++++ b/playback/src/decoder/testdata/README.md
+@@ -21,3 +21,10 @@ ffmpeg -f lavfi \
+   -i 'aevalsrc=0.25*sin(2*PI*440*t)|0.25*sin(2*PI*880*t):s=48000:d=0.25' \
+   -c:a flac -map_metadata -1 -fflags +bitexact -flags:a +bitexact stereo-48000.flac
+ ```
++
++`alac-96000.m4a` is half a second of silence at 96 kHz:
++
++```sh
++ffmpeg -f lavfi -i "anullsrc=r=96000:cl=stereo" -t 0.5 -c:a alac -sample_fmt s16p \
++  -map_metadata -1 -fflags +bitexact alac-96000.m4a
++```
+diff --git a/playback/src/decoder/testdata/alac-96000.m4a b/playback/src/decoder/testdata/alac-96000.m4a
+new file mode 100644
+index 0000000000000000000000000000000000000000..b774035c2450c604a4c6f814f39eaa737da66776
+GIT binary patch
+literal 1134
+zcmeHEu}Z^G6uoI3imlo~aLEuMgM*5QjzR^8E>0pixWv8`L-U%F_gc}ZOL6g!1iSbl
+zcJl)|7V5dLNs|;o-M#R*=iPgA&da$(WViKW@ABl_Au18)Kt&Sgn20Lv*!PL77b!fA
+z0ivyn#R-w2`SW}{na`YJ^}nAw^=p6XL^}m%a~_Vy<4H8bj^1Px4KNkT!M$M1vnYRJ
+zS5ty+Ds6g&3o0x3Mn>=*DnWBY$6g1`Tir35<=kMx2Hh+yQ(V#cLD%(#R-mx`Q0asU
+z3<>Xoa3n?Gq31}k^6%CI%CE!gck|`Jy$IukgH+V-rkL{;?xN{+Md<U4btHps8=$Ua
+zfz%a?x-DX#`yBj?T0ah*1W%Q|3xRKxR_QW$rs;)V3z@?_-JlX-!^?298I<dL>zlBe
+zsIf+eANY!Yh#aMjDU7*W#UNvFR)@$obn`mqeTzO_p!WovMh(FE!*MaYt#m6w=3wr9
+eoU^{r9`dR5O$Mahyx~|<?Dcx=%Q7kfw)zDi&7QXa
+
+literal 0
+HcmV?d00001
+
+diff --git a/playback/src/local_file.rs b/playback/src/local_file.rs
+index e96cbd6..b0beac5 100644
+--- a/playback/src/local_file.rs
++++ b/playback/src/local_file.rs
+@@ -6,7 +6,7 @@ use std::{
+     fs::File,
+     io::{self, Read, Seek, SeekFrom},
+     path::{Path, PathBuf},
+-    sync::{LazyLock, Mutex, PoisonError},
++    sync::{LazyLock, Mutex, MutexGuard, PoisonError},
+     time::{Duration, SystemTime},
+ };
+ use symphonia::core::{
+@@ -21,7 +21,10 @@ use symphonia::core::{
+ // https://community.spotify.com/t5/FAQs/Local-Files/ta-p/5186118
+ //
+ // There are some indications online that FLAC is supported, so check for this as well.
+-const SUPPORTED_FILE_EXTENSIONS: &[&str; 4] = &["mp3", "mp4", "m4p", "flac"];
++//
++// The desktop app also lists WAV and M4A files. MP4 and M4P are left out: the first are mostly
++// videos, whose sound would be listed as songs, and the second are encrypted.
++const SUPPORTED_FILE_EXTENSIONS: &[&str; 4] = &["mp3", "flac", "wav", "m4a"];
+ 
+ /// How much of a file past its leading tags the scan may read. Symphonia's
+ /// probe looks for a format marker in the first MiB, and the duration comes
+@@ -34,19 +37,102 @@ const READ_BUDGET: u64 = 2 * 1024 * 1024;
+ /// What a scan found in a file, with the size and modification time the file
+ /// had then, so later scans read it again only once it changes.
+ struct IndexedFile {
+-    len: u64,
++    len: Option<u64>,
+     modified: SystemTime,
+     uri: Option<SpotifyUri>,
+ }
+ 
++/// What a scan found in a file, for an application to keep between runs.
++#[derive(Clone, Debug, PartialEq)]
++pub struct KnownFile {
++    pub path: PathBuf,
++    /// The size the file had. When that was not kept, whole seconds of
++    /// `modified` are enough to tell it is the same.
++    pub len: Option<u64>,
++    pub modified: SystemTime,
++    /// `None` for a file that is no song the player can play.
++    pub uri: Option<SpotifyUri>,
++}
++
++/// The URI of the one file at `path`, as a scan of its folder would find it.
++pub fn local_file_uri(path: &Path) -> Option<SpotifyUri> {
++    let extension = path.extension()?.to_str()?;
++    if !SUPPORTED_FILE_EXTENSIONS.contains(&extension.to_lowercase().as_str()) {
++        return None;
++    }
++    INDEX.uri_of(path, extension, &mut get_uri_from_file)
++}
++
++/// Every file scans have read so far, those of a scan going on too.
++pub fn known_local_files() -> Vec<KnownFile> {
++    INDEX
++        .files()
++        .iter()
++        .map(|(path, file)| KnownFile {
++            path: path.clone(),
++            len: file.len,
++            modified: file.modified,
++            uri: file.uri.clone(),
++        })
++        .collect()
++}
++
++/// Spares scans from reading files an earlier run read, as long as they are
++/// unchanged. What this run has read itself stands.
++pub fn remember_local_files(files: impl IntoIterator<Item = KnownFile>) {
++    let mut index = INDEX.files();
++    for file in files {
++        index.entry(file.path).or_insert(IndexedFile {
++            len: file.len,
++            modified: file.modified,
++            uri: file.uri,
++        });
++    }
++}
++
++impl IndexedFile {
++    fn is(&self, len: u64, modified: SystemTime) -> bool {
++        let seconds = |time: SystemTime| {
++            time.duration_since(SystemTime::UNIX_EPOCH)
++                .map(|since| since.as_secs())
++                .ok()
++        };
++        match self.len {
++            Some(known) => known == len && self.modified == modified,
++            None => seconds(self.modified) == seconds(modified),
++        }
++    }
++}
++
+ /// The files scans have read, by path, shared by every scan in the process.
+ /// A player is created on every reconnect, and applications run the same
+ /// scan to list what is there, so a large folder is read once and then only
+ /// where it changes, instead of in full each time.
++///
++/// It is never locked while the disk is waited for, so a song can start in the
++/// middle of a scan that takes hours.
+ #[derive(Default)]
+-struct LocalFileIndex(HashMap<PathBuf, IndexedFile>);
+-
+-static INDEX: LazyLock<Mutex<LocalFileIndex>> = LazyLock::new(Default::default);
++struct LocalFileIndex(Mutex<HashMap<PathBuf, IndexedFile>>);
++
++static INDEX: LazyLock<LocalFileIndex> = LazyLock::new(Default::default);
++
++/// Held for a whole scan, so scans that start together read each file once
++/// between them. Playing never waits for it.
++static SCANNING: Mutex<()> = Mutex::new(());
++
++/// The files found so far, for the player: it looks when a song starts, so it
++/// plays what a scan has found by then and never waits for the rest. `gone`
++/// holds the ones it found missing.
++pub(crate) fn found_local_files(gone: &[PathBuf]) -> LocalFileLookup {
++    let index = INDEX.files();
++    let mut lookup = LocalFileLookup::default();
++    for (path, file) in index.iter().filter(|(path, _)| !gone.contains(path)) {
++        if let Some(uri) = &file.uri {
++            lookup.insert(uri.clone(), path.clone());
++        }
++    }
++    lookup
++}
+ 
+ /// How far a file's length may be from the one a playlist lists. The URI of a
+ /// file here holds its whole seconds, and Spotify's can be rounded up.
+@@ -248,15 +334,17 @@ fn differences(listed: &SpotifyUri, file: &SpotifyUri) -> String {
+ ///
+ /// [`PlayerConfig::local_file_directories`]: crate::config::PlayerConfig::local_file_directories
+ pub fn create_local_file_lookup(directories: &[PathBuf]) -> LocalFileLookup {
+-    // Held for the whole scan, so scans that start together read each file
+-    // once between them.
+-    let mut index = INDEX.lock().unwrap_or_else(PoisonError::into_inner);
+-    index.scan(directories, get_uri_from_file)
++    let _scanning = SCANNING.lock().unwrap_or_else(PoisonError::into_inner);
++    INDEX.scan(directories, get_uri_from_file)
+ }
+ 
+ impl LocalFileIndex {
++    fn files(&self) -> MutexGuard<'_, HashMap<PathBuf, IndexedFile>> {
++        self.0.lock().unwrap_or_else(PoisonError::into_inner)
++    }
++
+     fn scan(
+-        &mut self,
++        &self,
+         directories: &[PathBuf],
+         mut read: impl FnMut(&Path, &str) -> Result<SpotifyUri, Error>,
+     ) -> LocalFileLookup {
+@@ -282,7 +370,7 @@ impl LocalFileIndex {
+         }
+ 
+         // Forget the files gone from the folders just scanned.
+-        self.0.retain(|path, _| {
++        self.files().retain(|path, _| {
+             seen.contains(path) || !directories.iter().any(|dir| path.starts_with(dir))
+         });
+ 
+@@ -290,7 +378,7 @@ impl LocalFileIndex {
+     }
+ 
+     fn visit_dir(
+-        &mut self,
++        &self,
+         dir: &Path,
+         seen: &mut HashSet<PathBuf>,
+         accumulator: &mut LocalFileLookup,
+@@ -322,7 +410,7 @@ impl LocalFileIndex {
+     /// The URI of the file at `path`, read from the file only when the index
+     /// has nothing for it at its current size and modification time.
+     fn uri_of(
+-        &mut self,
++        &self,
+         path: &Path,
+         file_extension: &str,
+         read: &mut impl FnMut(&Path, &str) -> Result<SpotifyUri, Error>,
+@@ -331,8 +419,9 @@ impl LocalFileIndex {
+             .and_then(|metadata| Ok((metadata.len(), metadata.modified()?)))
+             .ok();
+ 
+-        if let (Some((len, modified)), Some(indexed)) = (stamp, self.0.get(path)) {
+-            if indexed.len == len && indexed.modified == modified {
++        if let (Some((len, modified)), Some(indexed)) = (stamp, self.files().get_mut(path)) {
++            if indexed.is(len, modified) {
++                (indexed.len, indexed.modified) = (Some(len), modified);
+                 return indexed.uri.clone();
+             }
+         }
+@@ -351,10 +440,10 @@ impl LocalFileIndex {
+ 
+         match stamp {
+             Some((len, modified)) => {
+-                self.0.insert(
++                self.files().insert(
+                     path.to_path_buf(),
+                     IndexedFile {
+-                        len,
++                        len: Some(len),
+                         modified,
+                         uri: uri.clone(),
+                     },
+@@ -363,7 +452,7 @@ impl LocalFileIndex {
+             // Without a modification time a change can't be told, so the
+             // file is read on every scan.
+             None => {
+-                self.0.remove(path);
++                self.files().remove(path);
+             }
+         }
+ 
+@@ -464,9 +553,45 @@ fn leading_tags_len(file: &mut (impl Read + Seek), len: u64) -> io::Result<u64>
+         }
+     }
+ 
++    if pos == 0 {
++        pos = movie_header_len(file, len)?;
++    }
++
+     Ok(pos.min(len))
+ }
+ 
++/// The length of an MPEG-4 file's `moov` atom, which holds its tags, cover art included, and
++/// comes before the audio or after it. Zero for any other file.
++fn movie_header_len(file: &mut (impl Read + Seek), len: u64) -> io::Result<u64> {
++    let mut pos = 0u64;
++    // A file has a handful of top-level atoms; a fragmented one is not a song's.
++    for _ in 0..64 {
++        let mut header = [0u8; 16];
++        file.seek(SeekFrom::Start(pos))?;
++        if file.read_exact(&mut header).is_err() || (pos == 0 && &header[4..8] != b"ftyp") {
++            break;
++        }
++        let size = match u32::from_be_bytes([header[0], header[1], header[2], header[3]]) {
++            0 => len.saturating_sub(pos),
++            1 => header[8..]
++                .iter()
++                .fold(0u64, |size, byte| (size << 8) | u64::from(*byte)),
++            size => u64::from(size),
++        };
++        if &header[4..8] == b"moov" {
++            return Ok(size);
++        }
++        if size < 8 {
++            break;
++        }
++        pos = pos.saturating_add(size);
++        if pos >= len {
++            break;
++        }
++    }
++    Ok(0)
++}
++
+ fn get_uri_from_file(audio_path: &Path, file_extension: &str) -> Result<SpotifyUri, Error> {
+     let file_name = audio_path
+         .file_stem()
+@@ -554,8 +679,9 @@ fn uri_from_source(
+     fn format_uri_part(input: Option<String>) -> String {
+         input
+             .map(|s| {
+-                let bytes = s.into_bytes();
+-                let encoded = form_urlencoded::byte_serialize(bytes.as_slice());
++                // The text in a WAV file's tags ends in a NUL.
++                let bytes = s.trim_end_matches('\0').as_bytes();
++                let encoded = form_urlencoded::byte_serialize(bytes);
+                 encoded.collect::<String>()
+             })
+             .unwrap_or("".to_owned())
+@@ -620,6 +746,20 @@ mod tests {
+         Ok(local(contents.trim(), contents.len() as u64))
+     }
+ 
++    #[test]
++    fn what_a_scan_has_found_is_there_before_it_ends() {
++        let folder = Folder::new("meanwhile");
++        fs::write(folder.0.join("one.mp3"), "one").unwrap();
++        fs::write(folder.0.join("two.mp3"), "two").unwrap();
++        let index = LocalFileIndex::default();
++        let known = RefCell::new(Vec::new());
++        index.scan(&[folder.0.clone()], |path, extension| {
++            known.borrow_mut().push(index.files().len());
++            fake_read(path, extension)
++        });
++        assert_eq!(known.into_inner(), [0, 1]);
++    }
++
+     #[test]
+     fn a_second_scan_reads_only_what_changed() {
+         let folder = Folder::new("rescan");
+@@ -635,7 +775,7 @@ mod tests {
+             fake_read(path, extension)
+         };
+         let dirs = [folder.0.clone()];
+-        let mut index = LocalFileIndex::default();
++        let index = LocalFileIndex::default();
+ 
+         let lookup = index.scan(&dirs, read);
+         assert_eq!(lookup.len(), 2);
+@@ -677,7 +817,7 @@ mod tests {
+         assert!(reads.borrow().is_empty());
+         assert_eq!(lookup.len(), 2);
+         assert_eq!(lookup.get(&local("two", 3)), None);
+-        assert!(!index.0.contains_key(&sub.join("two.flac")));
++        assert!(!index.files().contains_key(&sub.join("two.flac")));
+ 
+         // Retagged to a title of the same length: only the modification
+         // time tells, and it is enough.
+@@ -703,7 +843,7 @@ mod tests {
+             Err(Error::internal("Failed to probe file"))
+         };
+         let dirs = [folder.0.clone()];
+-        let mut index = LocalFileIndex::default();
++        let index = LocalFileIndex::default();
+ 
+         assert!(index.scan(&dirs, read).is_empty());
+         assert!(index.scan(&dirs, read).is_empty());
+@@ -721,7 +861,7 @@ mod tests {
+             reads.fetch_add(1, Ordering::Relaxed);
+             fake_read(path, extension)
+         };
+-        let mut index = LocalFileIndex::default();
++        let index = LocalFileIndex::default();
+ 
+         index.scan(std::slice::from_ref(&first.0), read);
+         index.scan(std::slice::from_ref(&second.0), read);
+diff --git a/playback/src/player.rs b/playback/src/player.rs
+index d9eb582..0acc532 100644
+--- a/playback/src/player.rs
++++ b/playback/src/player.rs
+@@ -30,7 +30,7 @@ use crate::{
+         util::SeqGenerator,
+     },
+     decoder::{AudioDecoder, AudioPacket, AudioPacketPosition, SymphoniaDecoder},
+-    local_file::{LocalFileLookup, create_local_file_lookup},
++    local_file::{create_local_file_lookup, found_local_files},
+     metadata::audio::{AudioFileFormat, AudioFiles, AudioItem},
+     mixer::VolumeGetter,
+ };
+@@ -113,7 +113,6 @@ struct PlayerInternal {
+     play_request_id_generator: SeqGenerator<u64>,
+     last_progress_update: Instant,
+ 
+-    local_file_lookup: Arc<LocalFileLookup>,
+     prefetches: Prefetches,
+ }
+ 
+@@ -581,12 +580,12 @@ impl Player {
+             let converter = Converter::new(config.ditherer);
+             let normalisation_knee_factor = 1.0 / (8.0 * config.normalisation_knee_db);
+ 
+-            // TODO: it would be neat if we could watch for added or modified files in the
+-            // specified directories, and dynamically update the lookup. Currently, a new player
+-            // must be created for any new local files to be playable. That rescan reads only the
+-            // files added or changed since the last one in this process.
+-            let local_file_lookup =
+-                create_local_file_lookup(config.local_file_directories.as_slice());
++            // The scan can take hours on a large drive, so the player does not wait for it: it
++            // looks for a file among those found so far, by this scan or the application's own.
++            if !config.local_file_directories.is_empty() {
++                let directories = config.local_file_directories.clone();
++                thread::spawn(move || create_local_file_lookup(&directories));
++            }
+ 
+             let internal = PlayerInternal {
+                 session,
+@@ -614,14 +613,16 @@ impl Player {
+                 play_request_id_generator: SeqGenerator::new(0),
+                 last_progress_update: Instant::now(),
+ 
+-                local_file_lookup: Arc::new(local_file_lookup),
+                 prefetches: Arc::default(),
+             };
+ 
+             // While PlayerInternal is written as a future, it still contains blocking code.
+             // It must be run by using block_on() in a dedicated thread.
+             let runtime = tokio::runtime::Runtime::new().expect("Failed to create Tokio runtime");
+-            runtime.block_on(internal);
++            // While playing, poll() keeps decoding without returning Pending.
++            // Tokio's cooperative budget would then stop poll_recv from seeing
++            // pause, load and seek until EOF. This thread only drives this player.
++            runtime.block_on(tokio::task::coop::unconstrained(internal));
+ 
+             debug!("PlayerInternal thread finished.");
+         });
+@@ -1110,7 +1111,6 @@ async fn unless_abandoned<T, F: Future>(
+ struct PlayerTrackLoader {
+     session: Session,
+     config: PlayerConfig,
+-    local_file_lookup: Arc<LocalFileLookup>,
+ }
+ 
+ impl PlayerTrackLoader {
+@@ -1551,19 +1551,28 @@ impl PlayerTrackLoader {
+             return None;
+         };
+ 
+-        let entry = self.local_file_lookup.get(&track_uri);
++        // An earlier run may have found a file that is gone since, while a copy is still there.
++        let mut gone = Vec::new();
++        let local_file_lookup = loop {
++            let lookup = found_local_files(&gone);
++            match lookup.get(&track_uri) {
++                Some(path) if !path.exists() => gone.push(path.to_path_buf()),
++                _ => break lookup,
++            }
++        };
++        let entry = local_file_lookup.get(&track_uri);
+ 
+         let Some(path) = entry else {
+             error!(
+                 "Unable to find file path for local file <{track_uri}>: {}",
+-                self.local_file_lookup
++                local_file_lookup
+                     .difference(&track_uri)
+                     .unwrap_or_else(|| "no file has a similar artist, album or title".to_owned())
+             );
+             return None;
+         };
+ 
+-        if let Some(difference) = self.local_file_lookup.difference(&track_uri) {
++        if let Some(difference) = local_file_lookup.difference(&track_uri) {
+             info!("Playing the only close match for <{track_uri}>: {difference}");
+         }
+ 
+@@ -1672,9 +1681,40 @@ impl Future for PlayerInternal {
+                 _ => None,
+             };
+ 
+-            if let Some(cmd) = cmd {
+-                if let Err(e) = self.handle_command(cmd) {
+-                    error!("Error handling command: {e}");
++            if let Some(mut cmd) = cmd {
++                // Keep the last position in a burst of lyric clicks. Stop at
++                // the first other command so a seek never crosses a load.
++                let mut following = None;
++                if matches!(cmd, PlayerCommand::Seek(_))
++                    && matches!(
++                        &self.state,
++                        PlayerState::Playing {
++                            track_id: SpotifyUri::Local { .. },
++                            ..
++                        } | PlayerState::Paused {
++                            track_id: SpotifyUri::Local { .. },
++                            ..
++                        }
++                    )
++                {
++                    while let Ok(next) = self.commands.try_recv() {
++                        match next {
++                            PlayerCommand::Seek(_) => cmd = next,
++                            PlayerCommand::Load { .. } | PlayerCommand::Stop => {
++                                cmd = next;
++                                break;
++                            }
++                            _ => {
++                                following = Some(next);
++                                break;
++                            }
++                        }
++                    }
++                }
++                for command in std::iter::once(cmd).chain(following) {
++                    if let Err(e) = self.handle_command(command) {
++                        error!("Error handling command: {e}");
++                    }
+                 }
+             }
+ 
+@@ -2499,7 +2539,6 @@ impl PlayerInternal {
+         PlayerTrackLoader {
+             session: self.session.clone(),
+             config: self.config.clone(),
+-            local_file_lookup: self.local_file_lookup.clone(),
+         }
+     }
+ 

@@ -332,11 +332,22 @@ input is silent until it has gone. The second lets programs that try every
 output at startup, as Wine and Proton games do, finish their test.
 
 Linux without PipeWire keeps Soloist's direct output, without EQ or visualizers.
-The Mac and Windows routes are described below. Local files and full queue
-editing still require the built-in player on every platform.
+The Mac and Windows routes are described below. Full queue editing still
+requires the built-in player on every platform. Soloist cannot play local
+files, and Spotify may refuse the built-in player the audio keys for its own
+songs. So a list of only local files, such as the **Local files** page, plays
+on the built-in player, and a list mixing both plays run by run: Spotify songs
+on Soloist, local files on the built-in player, each run starting when the
+one before it ends. Any other play ends such a list. With
+shuffle on, the whole list is put in a random order when it starts.
 The Soloist API itself provides no PCM stream. OS audio processing does not
 establish which Spotify format was delivered, and is not advertised as
 bit-perfect or as a DRM workaround.
+
+A Spotify song that reaches the built-in player all the same, such as one
+queued after a local file or started from another device, goes to Soloist with
+the songs that follow it. Choosing this computer in the device list chooses
+Soloist too, unless a local file is playing.
 
 <span id="native-audio-preview"></span>
 

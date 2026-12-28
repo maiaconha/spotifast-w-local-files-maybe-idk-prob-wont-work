@@ -8,6 +8,7 @@ use egui::{
 use crate::api::models::*;
 use crate::app::App;
 use crate::i18n::{Locale, gettext, ngettext, pgettext};
+use crate::local_files::is_local;
 use crate::model::{Action, Dialog, DragAlbum, DragEntry, DragTrack, Page, RowContext, RowPick};
 use crate::theme::{self, Icon, Palette};
 use crate::util;
@@ -840,7 +841,9 @@ pub fn picked_menu(
         });
     }
     // Set one explicit saved state for the full selection.
-    let all_saved = uris.iter().all(|uri| app.is_saved(uri).unwrap_or(false));
+    let all_saved = uris
+        .iter()
+        .all(|uri| is_local(uri) || app.is_saved(uri).unwrap_or(false));
     let (icon, text) = if all_saved {
         (
             Icon::HeartFilled,
@@ -849,7 +852,7 @@ pub fn picked_menu(
     } else {
         (Icon::Heart, gettext(locale, "Save to Liked Songs"))
     };
-    if menu_item(ui, &palette, Some(icon), &text) {
+    if songs.iter().any(likeable) && menu_item(ui, &palette, Some(icon), &text) {
         app.actions.push(Action::SetSavedMany {
             uris: uris.clone(),
             saved: !all_saved,
@@ -1375,7 +1378,7 @@ fn item_menu_at(
         } else {
             (Icon::Heart, gettext(locale, "Save to Liked Songs"))
         };
-        if menu_item(ui, &palette, Some(icon), &text) {
+        if likeable(item) && menu_item(ui, &palette, Some(icon), &text) {
             app.actions.push(Action::ToggleSaved(uri.clone()));
         }
         add_to_playlist_menu(ui, app, std::slice::from_ref(item));
@@ -1467,8 +1470,12 @@ fn item_menu_at(
             });
         }
     }
-    menu_separator(ui, &palette);
+    if !is_local(&uri) {
+        menu_separator(ui, &palette);
+    }
     match item {
+        // Spotify has no page, radio or link for a file of one's own.
+        PlayableItem::Track(_) if is_local(&uri) => {}
         PlayableItem::Track(track) => {
             if menu_item(
                 ui,
@@ -1537,13 +1544,26 @@ fn item_menu_at(
         }
     }
     menu_separator(ui, &palette);
-    if menu_item(
-        ui,
-        &palette,
-        Some(Icon::Copy),
-        &gettext(locale, "Copy link"),
-    ) {
+    if !is_local(&uri)
+        && menu_item(
+            ui,
+            &palette,
+            Some(Icon::Copy),
+            &gettext(locale, "Copy link"),
+        )
+    {
         app.actions.push(Action::CopyLink(uri.clone()));
+    }
+    if app.local_file(&uri).is_some()
+        && menu_item(
+            ui,
+            &palette,
+            Some(Icon::Folder),
+            // Translators: Shows a song's file in the computer's file manager.
+            &gettext(locale, "Open file location"),
+        )
+    {
+        app.actions.push(Action::ShowLocalFile(uri.clone()));
     }
     if let PlayableItem::Track(track) = item {
         let artists = track.artist_names();
@@ -1580,12 +1600,14 @@ fn item_menu_at(
             );
         }
     }
-    if menu_item(
-        ui,
-        &palette,
-        Some(Icon::ExternalLink),
-        &gettext(locale, "Open in Spotify"),
-    ) {
+    if !is_local(&uri)
+        && menu_item(
+            ui,
+            &palette,
+            Some(Icon::ExternalLink),
+            &gettext(locale, "Open in Spotify"),
+        )
+    {
         app.actions.push(Action::OpenInSpotify(uri));
     }
 }
@@ -2710,12 +2732,14 @@ pub(crate) fn added_by_cell(ui: &Ui, app: &App, palette: &Palette, row: &TrackRo
 
 /// The date-added cell.
 pub(crate) fn added_cell(ui: &Ui, app: &App, row: &TrackRow<'_>, cell: Rect) {
+    date_cell(ui, app, row.added_at, cell);
+}
+
+/// A cell for `date`, told from now where it is recent.
+pub(crate) fn date_cell(ui: &Ui, app: &App, date: Option<&str>, cell: Rect) {
     // Spotify stamps the epoch on dates it never recorded; an empty
     // cell is truer than January 1970.
-    if let Some(added) = row
-        .added_at
-        .filter(|added| !added.starts_with("1970-01-01"))
-    {
+    if let Some(added) = date.filter(|added| !added.starts_with("1970-01-01")) {
         let now = jiff::Timestamp::now();
         let label = util::format_relative_date(app.locale, added, now);
         ui.painter().text(
@@ -2746,6 +2770,11 @@ pub(crate) fn plays_cell(ui: &Ui, app: &App, row: &TrackRow<'_>, cell: Rect) {
     }
 }
 
+/// Whether Spotify's Liked Songs can take `item`: a song that Spotify has.
+fn likeable(item: &PlayableItem) -> bool {
+    item.is_track() && !is_local(item.uri())
+}
+
 /// The Like button, shown on a hovered or liked row, in its cell,
 /// `heart_rect`: sensed as `id` over the whole cell and drawn in its
 /// middle, as a centred child Ui over the cell once held it.
@@ -2757,7 +2786,7 @@ pub(crate) fn heart_cell(
     heart_rect: Rect,
     id: egui::Id,
 ) {
-    if !row.item.is_track() {
+    if !likeable(row.item) {
         return;
     }
     let saved = app.is_saved(row.item.uri());
@@ -2784,7 +2813,7 @@ pub(crate) fn heart_button_at(
     row: &TrackRow<'_>,
     look: &RowLook,
 ) {
-    if !row.item.is_track() {
+    if !likeable(row.item) {
         return;
     }
     let saved = app.is_saved(row.item.uri());
@@ -3022,14 +3051,20 @@ pub(crate) fn row_clicks(
 /// Scroll the enclosing list while a held drag approaches its visible edges.
 /// Call only from a list that accepts the current payload.
 pub(crate) fn scroll_during_drag(ui: &Ui) {
-    let viewport = ui.clip_rect();
     let Some(pos) = ui.ctx().pointer_hover_pos() else {
         return;
     };
-    if !ui.is_enabled()
-        || !ui.rect_contains_pointer(viewport)
-        || !ui.input(|input| input.focused && input.pointer.primary_down())
+    if ui.rect_contains_pointer(ui.clip_rect())
+        && ui.input(|input| input.focused && input.pointer.primary_down())
     {
+        scroll_near_edges(ui, pos);
+    }
+}
+
+/// Scrolls the enclosing list for something held at `pos`.
+pub(crate) fn scroll_near_edges(ui: &Ui, pos: egui::Pos2) {
+    let viewport = ui.clip_rect();
+    if !ui.is_enabled() || !viewport.contains(pos) {
         return;
     }
     let edge = 48.0_f32.min(viewport.height() / 2.0);

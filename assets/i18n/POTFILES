@@ -7,10 +7,12 @@ src/ui/friends.rs
 src/ui/widgets.rs
 src/app.rs
 src/ui/settings.rs
+src/ui/local_files.rs
 src/ui/soloist.rs
 src/soloist/mod.rs
 src/api/models.rs
 src/app/radio.rs
+src/app/local_files.rs
 src/milkdrop.rs
 src/model.rs
 src/settings.rs

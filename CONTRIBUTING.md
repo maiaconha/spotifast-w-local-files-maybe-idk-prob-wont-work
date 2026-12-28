@@ -112,9 +112,10 @@ section of its own.
 
 ### Local files
 
-Local files play from the folder chosen in Settings. A view to browse them,
-several folders and similar requests wait for a design from the maintainer;
-until then they are collected, not promised.
+Local Files follows Spotify's own desktop app: one entry at the top of the
+playlists, one page listing every file, and one switch for each folder in
+Settings. Requests beyond what that app does wait for a design from the
+maintainer; until then they are collected, not promised.
 
 ### Other projects' Spotify apps
 

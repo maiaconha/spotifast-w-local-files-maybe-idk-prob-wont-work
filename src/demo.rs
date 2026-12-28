@@ -307,6 +307,57 @@ const DEMO_LOCAL_FOUND: &str = "spotify:local:Demo+Artist:Home+Recordings:Kitche
 #[cfg(feature = "demo")]
 const DEMO_LOCAL_MISSING: &str = "spotify:local:Demo+Artist:Home+Recordings:Lost+Take:203";
 
+/// Local files as on a computer with five folders, one of them turned off.
+#[cfg(feature = "demo")]
+fn demo_local_folders(app: &mut App) {
+    use crate::settings::{LocalFilesSettings, LocalFolder};
+    app.standard_folders = crate::local_files::StandardFolders {
+        downloads: Some("/home/you/Downloads".into()),
+        music: Some("/home/you/Music".into()),
+    };
+    app.settings.local_files = LocalFilesSettings {
+        show: true,
+        folders: [("/home/you/Desktop/offline", true), ("/media/usb", false)]
+            .map(|(path, on)| LocalFolder {
+                path: path.into(),
+                on,
+            })
+            .to_vec(),
+        ..LocalFilesSettings::default()
+    };
+}
+
+/// The songs those folders hold, on the Local Files page.
+#[cfg(feature = "demo")]
+fn demo_local_songs(app: &mut App) {
+    demo_local_folders(app);
+    let songs: Vec<serde_json::Value> = (0..240)
+        .map(|n| {
+            let (title, artist, album) = [
+                ("Kitchen Demo", "The Tin Roofs", "Kitchen Tapes"),
+                ("Lost Take", "The Tin Roofs", "Kitchen Tapes"),
+                ("Balcony", "Marta Reis", "Live at the Wharf"),
+                ("Água de Março", "Marta Reis", "Live at the Wharf"),
+                ("Night Bus", "Oslo Parade", "Bootlegs"),
+            ][n % 5];
+            let field = |text: &str| text.replace(' ', "+");
+            serde_json::json!({
+                "uri": format!(
+                    "spotify:local:{}:{}:{}+{}:{}",
+                    field(artist), field(album), field(title), n + 1, 150 + n % 90
+                ),
+                "path": format!("/home/you/Music/{:03}.mp3", n + 1),
+                "added_at": format!("2024-{:02}-14T10:00:00Z", 12 - n / 20),
+                "file_date": format!("2023-{:02}-07T10:00:00Z", 1 + n % 12),
+            })
+        })
+        .collect();
+    let sources = app.local_sources();
+    let kept = serde_json::json!({ "folders": sources, "songs": songs }).to_string();
+    app.local_files =
+        crate::local_files::LocalFiles::decode(&kept, &sources).map(std::sync::Arc::new);
+}
+
 /// Makes the third and fifth rows of `playlist:pl1` local files.
 #[cfg(feature = "demo")]
 fn demo_local_rows(app: &mut App) {
@@ -344,6 +395,11 @@ pub fn populate(app: &mut App) {
     app.soloist_onboarding = crate::settings::SoloistOnboarding::Complete;
     app.backend.set_offline(true);
     app.offline = true;
+    // Nor does it list this computer's own files: `demo_local_songs` and
+    // `demo_local_folders` have some to show.
+    app.settings.local_files.show = false;
+    app.standard_folders = Default::default();
+    app.local_files = None;
     // A demo never reads the real login registration; it shows it off.
     app.autostart = Some(fastframe_autostart::State::Off);
     app.auth = AuthStatus::Connected {
@@ -1575,11 +1631,13 @@ pub fn apply_flags(app: &mut App, page: Option<&str>, show: Option<&str>) {
             // Two local files in `playlist:pl1`, its third and fifth rows,
             // and no local files folder: both are unavailable.
             "local-rows" => demo_local_rows(app),
+            // Five folders with 240 songs, for the Local Files page.
+            "local-songs" => demo_local_songs(app),
             // The same rows, and a local files folder of 128 songs that holds
             // the third row's file but not the fifth's.
             "local-files" => {
                 demo_local_rows(app);
-                app.settings.local_files_folder = Some("/home/you/Music".into());
+                demo_local_folders(app);
                 let mut uris: std::collections::HashMap<String, std::path::PathBuf> = (0..127)
                     .map(|n| {
                         (
@@ -1589,11 +1647,10 @@ pub fn apply_flags(app: &mut App, page: Option<&str>, show: Option<&str>) {
                     })
                     .collect();
                 uris.insert(
-                    crate::app::local_file_key(DEMO_LOCAL_FOUND),
+                    crate::local_files::local_file_key(DEMO_LOCAL_FOUND),
                     "/home/you/Music/Kitchen Demo.mp3".into(),
                 );
-                app.local_files =
-                    Some(("/home/you/Music".into(), std::sync::Arc::new(uris.into())));
+                app.local_files = Some(std::sync::Arc::new(uris.into()));
             }
             "rtl" => {
                 if let Some(page) = app.playlist_pages.get_mut("pl1") {
@@ -1644,7 +1701,7 @@ pub fn apply_flags(app: &mut App, page: Option<&str>, show: Option<&str>) {
             }
             // Settings filtered down to the automatic update switch.
             "settings-updates" => {
-                app.winamp.demo_settings_filter = Some("Update automatically".into());
+                app.winamp.demo_settings_filter = Some("Update automatically");
             }
             // The update window of a copy that can't update itself, for
             // each way Spotifast is installed.
@@ -1775,16 +1832,21 @@ pub fn apply_flags(app: &mut App, page: Option<&str>, show: Option<&str>) {
             }
             // Settings filtered down to the equalizer, with Rock applied.
             "settings-equalizer" => {
-                app.winamp.demo_settings_filter = Some("Equalizer".into());
+                app.winamp.demo_settings_filter = Some("Equalizer");
                 app.settings.eq_on = true;
                 app.settings.eq_bands_db = crate::eq::PRESETS[13].bands_db;
             }
+            // Settings filtered down to the local files folders.
+            "settings-local-files" => {
+                demo_local_songs(app);
+                app.winamp.demo_settings_filter = Some("Library preferences");
+            }
             // Settings filtered down to the skin cards.
             "settings-skins" => {
-                app.winamp.demo_settings_filter = Some("Mini player".into());
+                app.winamp.demo_settings_filter = Some("Mini player");
             }
             "settings-player-skins" => {
-                app.winamp.demo_settings_filter = Some("Windows Media Player".into());
+                app.winamp.demo_settings_filter = Some("Windows Media Player");
             }
             // Follow system on a desktop fixed light or dark (Linux), for
             // shots of the light and dark mode themes.
@@ -7227,6 +7289,117 @@ mod tests {
         assert_eq!(rows(&app), [true, true, true, true, false]);
     }
 
+    /// Local Files is the first row of the playlists, opens its page, and
+    /// has a menu of its own: Spotify has no link or radio for it.
+    #[cfg(feature = "demo")]
+    #[test]
+    fn local_files_leads_the_playlists_and_opens_its_page() {
+        use egui::accesskit::Role;
+        let (ctx, mut app) = accessible_app("local-files-row");
+        apply_flags(&mut app, None, Some("local-songs"));
+        accessible_frame(&ctx, &mut app, vec![]);
+        let tree = accessible_frame(&ctx, &mut app, vec![]);
+        let row = |label: &str| {
+            tree.nodes
+                .iter()
+                .find(|(_, node)| node.role() == Role::Button && node.label() == Some(label))
+                .and_then(|(_, node)| node.bounds())
+                .unwrap_or_else(|| panic!("missing {label}"))
+        };
+        let files = row("Local Files");
+        assert!(files.y1 <= row("Liked Songs").y0 + 1.0);
+        let at = egui::pos2(
+            ((files.x0 + files.x1) / 2.0) as f32,
+            ((files.y0 + files.y1) / 2.0) as f32,
+        );
+        let click = |button| {
+            [true, false]
+                .map(|pressed| egui::Event::PointerButton {
+                    pos: at,
+                    button,
+                    pressed,
+                    modifiers: Default::default(),
+                })
+                .to_vec()
+        };
+        accessible_frame(&ctx, &mut app, vec![egui::Event::PointerMoved(at)]);
+        accessible_frame(&ctx, &mut app, click(egui::PointerButton::Secondary));
+        accessible_frame(&ctx, &mut app, vec![]);
+        let menu = accessible_frame(&ctx, &mut app, vec![]);
+        let labels: Vec<&str> = menu.nodes.iter().filter_map(|(_, n)| n.label()).collect();
+        assert!(labels.contains(&"Unpin"), "{labels:?}");
+        assert!(!labels.contains(&"Copy link"), "{labels:?}");
+        accessible_frame(
+            &ctx,
+            &mut app,
+            vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Default::default(),
+            }],
+        );
+        accessible_frame(&ctx, &mut app, vec![egui::Event::PointerMoved(at)]);
+        app.actions.clear();
+        app.apply(Action::Open(Page::LocalFiles), &ctx);
+        assert_eq!(*app.page(), Page::LocalFiles);
+        app.backend.shutdown();
+    }
+
+    /// The page lists every file with the columns Spotify's own has, the
+    /// newest first, and plays the rows as shown.
+    #[cfg(feature = "demo")]
+    #[test]
+    fn the_local_files_page_lists_the_files_newest_first() {
+        let (ctx, mut app) = accessible_app("local-files-page");
+        apply_flags(&mut app, Some("local-files"), Some("local-songs"));
+        assert_eq!(*app.page(), Page::LocalFiles);
+        view_frame(&ctx, &mut app, vec![], crate::ui::local_files::show);
+        let painted = view_frame(&ctx, &mut app, vec![], crate::ui::local_files::show);
+        let texts: Vec<&str> = painted.iter().map(|(text, _)| text.as_str()).collect();
+        for text in ["Local Files", "Files from your computer", "DATE ADDED"] {
+            assert!(texts.contains(&text), "{text} is not drawn: {texts:?}");
+        }
+        assert!(texts.contains(&"Kitchen Demo 1"), "{texts:?}");
+        let order = crate::ui::local_files::order(&app);
+        assert_eq!(order.len(), 240);
+        assert!(order[0].contains("Kitchen+Demo+1:"));
+        app.backend.shutdown();
+    }
+
+    /// Settings has the switches of Spotify's own: one for all local files,
+    /// then one a folder. Turned off, the folders leave with the row.
+    #[cfg(feature = "demo")]
+    #[test]
+    fn settings_lists_every_local_files_folder() {
+        let (ctx, mut app) = accessible_app("local-files-settings");
+        apply_flags(&mut app, None, Some("local-songs"));
+        let folders = [
+            "Downloads",
+            "Music library",
+            "/home/you/Desktop/offline",
+            "/media/usb",
+            "Add a source",
+        ];
+        let text = settings_text(&ctx, &mut app, "Library preferences");
+        for row in folders {
+            assert!(text.iter().any(|label| label == row), "{row}: {text:?}");
+        }
+        assert!(
+            text.iter()
+                .any(|label| label.starts_with("240 songs found")),
+            "{text:?}"
+        );
+        app.settings.local_files.show = false;
+        let text = settings_text(&ctx, &mut app, "Library preferences");
+        assert!(text.iter().any(|label| label == "Local audio files"));
+        for row in folders {
+            assert!(!text.iter().any(|label| label == row), "{row}: {text:?}");
+        }
+        app.backend.shutdown();
+    }
+
     #[cfg(feature = "demo")]
     #[test]
     fn the_rtl_demo_shows_right_to_left_titles() {
@@ -10226,7 +10399,6 @@ mod tests {
             for title in [
                 "Autoplay",
                 "Gapless playback",
-                "Local files",
                 "Audio cache",
                 "Equalizer",
                 "MilkDrop",
@@ -10240,6 +10412,7 @@ mod tests {
                 );
             }
             for title in [
+                "Local audio files",
                 "Keep music playing when the window closes",
                 "Start with your computer",
                 "Automatic update checks",
@@ -10305,7 +10478,7 @@ mod tests {
                 .any(|label| label == "Keep loud and quiet tracks at a similar level."),
             "{text:?}"
         );
-        for title in ["Local files", "Audio cache"] {
+        for title in ["Gapless playback", "Audio cache"] {
             let text = settings_text(&ctx, &mut app, title);
             assert_eq!(
                 text.iter().filter(|label| *label == title).count(),
@@ -13577,6 +13750,122 @@ mod tests {
                     )),
                     "{mode}"
                 );
+            }
+            app.backend.shutdown();
+        }
+    }
+
+    /// Files from the file manager drop between the rows, only where the rows
+    /// are the playlist's own.
+    #[test]
+    fn dropped_files_go_where_they_are_dropped() {
+        #[derive(Debug)]
+        struct File(std::path::PathBuf);
+        impl egui::DroppedFile for File {
+            fn path(&self) -> &std::path::Path {
+                &self.0
+            }
+            fn bytes(&self) -> Result<Vec<u8>, String> {
+                Err("not read here".into())
+            }
+        }
+        for (editable, filter) in [(true, ""), (false, ""), (true, "Target")] {
+            let (ctx, mut app) = accessible_app("file-drop-target");
+            let rows: Vec<_> = (0..3)
+                .map(|n| {
+                    let mut song = track(n);
+                    song.name = format!("Target {n}");
+                    song.uri = format!("spotify:track:target{n}");
+                    (PlayableItem::Track(song), None, None)
+                })
+                .collect();
+            let mut draw = |app: &mut App, input: egui::RawInput| {
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(760.0, 620.0),
+                    )),
+                    ..input
+                };
+                let mut output = ctx.run_ui(input, |ui| {
+                    crate::ui::collection::table(
+                        app,
+                        ui,
+                        crate::ui::collection::Table {
+                            pagination: None,
+                            items: &rows,
+                            row_offset: 0,
+                            context: crate::model::RowContext::Context {
+                                uri: "spotify:playlist:pl1".into(),
+                                editable_playlist: editable.then(|| ("pl1".into(), None)),
+                            },
+                            editable_playlist_name: editable.then_some("Demo playlist"),
+                            show_album: false,
+                            show_cover: true,
+                            show_added: false,
+                            show_added_by: false,
+                            show_plays: false,
+                            page: Page::Playlist("pl1".into()),
+                            loading: false,
+                            error: None,
+                            can_load_more: false,
+                            filter,
+                            items_revision: 0,
+                            plays_shown_rows: false,
+                        },
+                    );
+                });
+                output.textures_delta.clear();
+                output.platform_output.accesskit_update.unwrap()
+            };
+            draw(&mut app, Default::default());
+            let tree = draw(&mut app, Default::default());
+            let row = tree.nodes.iter().find(|(_, node)| {
+                node.label()
+                    .is_some_and(|label| label.starts_with("Play Target 2,"))
+            });
+            let bounds = row.unwrap().1.bounds().unwrap();
+            let at = egui::pos2(bounds.x0 as f32 + 140.0, bounds.y0 as f32 + 2.0);
+            app.actions.clear();
+            draw(
+                &mut app,
+                egui::RawInput {
+                    events: vec![egui::Event::PointerMoved(at)],
+                    hovered_files: vec![egui::HoveredFile {
+                        path: Some("/new/a.wav".into()),
+                        ..Default::default()
+                    }],
+                    ..Default::default()
+                },
+            );
+            assert!(app.actions.is_empty(), "held files are not added yet");
+            let dropped = ["/new/a.wav", "/new/cover.jpg", "/new/b.M4A"];
+            draw(
+                &mut app,
+                egui::RawInput {
+                    dropped_files: dropped
+                        .map(|path| std::sync::Arc::new(File(path.into())) as _)
+                        .to_vec(),
+                    ..Default::default()
+                },
+            );
+            let taken: Vec<_> = app
+                .actions
+                .iter()
+                .filter_map(|action| match action {
+                    Action::InsertFilesInPlaylist {
+                        playlist_id,
+                        position,
+                        files,
+                    } => Some((playlist_id.as_str(), *position, files.clone())),
+                    _ => None,
+                })
+                .collect();
+            if editable && filter.is_empty() {
+                let songs = vec!["/new/a.wav".into(), "/new/b.M4A".into()];
+                assert_eq!(taken, [("pl1", 2, songs)]);
+            } else {
+                assert!(taken.is_empty(), "{editable} {filter}");
             }
             app.backend.shutdown();
         }

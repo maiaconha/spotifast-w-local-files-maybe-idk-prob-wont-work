@@ -124,6 +124,8 @@ pub enum Page {
     NewReleases,
     Search,
     LikedSongs,
+    /// The songs in the local files folders on this computer.
+    LocalFiles,
     Albums,
     Artists,
     Podcasts,
@@ -148,6 +150,7 @@ impl Page {
             Page::NewReleases => "new-releases".into(),
             Page::Search => "search".into(),
             Page::LikedSongs => "liked".into(),
+            Page::LocalFiles => "local-files".into(),
             Page::Albums => "albums".into(),
             Page::Artists => "artists".into(),
             Page::Podcasts => "podcasts".into(),
@@ -170,6 +173,7 @@ impl Page {
             "new-releases" => Page::NewReleases,
             "search" => Page::Search,
             "liked" => Page::LikedSongs,
+            "local-files" => Page::LocalFiles,
             "albums" => Page::Albums,
             "artists" => Page::Artists,
             "podcasts" => Page::Podcasts,
@@ -1158,6 +1162,8 @@ pub enum SortColumn {
     Added,
     Duration,
     AddedBy,
+    /// When a local file was last changed, on the Local Files page.
+    FileDate,
     /// Spotify's play count, where the list shows one.
     Plays,
     /// The list's own order, for playing it reversed from the # heading.
@@ -1438,6 +1444,12 @@ pub enum Action {
         position: u32,
         items: Vec<PlayableItem>,
     },
+    /// Add files dropped from the file manager, at an absolute position.
+    InsertFilesInPlaylist {
+        playlist_id: String,
+        position: u32,
+        files: Vec<std::path::PathBuf>,
+    },
     ConfirmAddToPlaylist {
         playlist_id: String,
         playlist_name: String,
@@ -1516,6 +1528,8 @@ pub enum Action {
     },
     RefreshQueue,
     CopyLink(String),
+    /// Show the local file a song plays from in the file manager.
+    ShowLocalFile(String),
     /// Copy plain text, such as a song title or its artists.
     CopyText(String),
     /// Copy picked songs' links, one per line, and remember the songs so a
@@ -1649,11 +1663,12 @@ pub enum Action {
     /// Windows: draw Spotifast's own title bar instead of the standard one.
     SetCustomTitlebar(bool),
     OpenSkinsFolder,
-    /// Pick the folder a playlist's local files play from.
+    /// Pick a folder to add to those local files are read from.
     ChooseLocalFilesFolder,
-    /// Stop playing local files.
-    ForgetLocalFilesFolder,
-    OpenLocalFilesFolder,
+    /// Which folders local files are read from, as Settings has them now.
+    SetLocalFiles(crate::settings::LocalFilesSettings),
+    /// Open one of the folders local files are read from.
+    OpenLocalFolder(std::path::PathBuf),
     /// Pick a different skin each time the mini player opens.
     SetRandomSkin(bool),
     /// Cycle bars, scope, and off.

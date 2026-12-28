@@ -22,8 +22,9 @@ const RESCAN: Duration = Duration::from_secs(30);
 /// whole drive is slow to walk.
 const RESCAN_REST: u32 = 20;
 /// But not longer than this: the first walk of a drive takes far longer than
-/// the next, which finds its folders in memory.
-const RESCAN_LONGEST: Duration = Duration::from_secs(10 * 60);
+/// the next, which finds its folders in memory. It still keeps a processor
+/// core busy for minutes, so it is not to come back all the time.
+const RESCAN_LONGEST: Duration = Duration::from_secs(60 * 60);
 /// How long the first scan leaves a starting player alone. Both read the
 /// folders under one lock, and the player is wanted first.
 const PLAYER_START: Duration = Duration::from_secs(10);

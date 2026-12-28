@@ -169,11 +169,29 @@ index 2a97b20..b5b02f1 100644
  
  # Legacy Ogg container decoder for the passthrough decoder
 diff --git a/playback/src/decoder/symphonia_decoder.rs b/playback/src/decoder/symphonia_decoder.rs
-index 851b2ee..cff9d12 100644
+index 851b2ee..3409a09 100644
 --- a/playback/src/decoder/symphonia_decoder.rs
 +++ b/playback/src/decoder/symphonia_decoder.rs
-@@ -85,16 +85,17 @@ impl SymphoniaDecoder {
-             )));
+@@ -26,6 +26,8 @@ pub struct SymphoniaDecoder {
+     stereo_gains: Option<Vec<[f64; 2]>>,
+     /// The packet as stereo, reused between packets.
+     stereo: Vec<f64>,
++    /// The rate the packets are decoded at.
++    rate: u32,
+     resampler: Option<Resampler>,
+     resampled_start_ms: Option<u32>,
+     resampled_frames: u64,
+@@ -79,22 +81,22 @@ impl SymphoniaDecoder {
+             DecoderError::SymphoniaDecoder("Could not retrieve sample rate".into())
+         })?;
+ 
+-        if !(8000..=384000).contains(&rate) {
+-            return Err(DecoderError::SymphoniaDecoder(format!(
+-                "Unsupported sample rate: {rate}"
+-            )));
++        // An MPEG-4 file can leave a high rate out: the first packet tells.
++        if rate != 0 {
++            check_rate(rate)?;
          }
  
 -        let channels = decoder.codec_params().channels.ok_or_else(|| {
@@ -196,16 +214,123 @@ index 851b2ee..cff9d12 100644
  
          Ok(Self {
              probe_result,
-@@ -299,6 +300,9 @@ impl AudioDecoder for SymphoniaDecoder {
+@@ -104,7 +106,10 @@ impl SymphoniaDecoder {
+             sample_buffer: None,
+             stereo_gains,
+             stereo: Vec::new(),
+-            resampler: Resampler::new(rate, SAMPLE_RATE, NUM_CHANNELS as usize),
++            rate,
++            resampler: (rate != 0)
++                .then(|| Resampler::new(rate, SAMPLE_RATE, NUM_CHANNELS as usize))
++                .flatten(),
+             resampled_start_ms: None,
+             resampled_frames: 0,
+         })
+@@ -299,6 +304,20 @@ impl AudioDecoder for SymphoniaDecoder {
                          None => {
                              let spec = *decoded.spec();
                              let duration = decoded.capacity() as u64;
++                            // An MPEG-4 file has 16 bits for its rate, so one
++                            // above 65,535 Hz names another there, and playing
++                            // at that one would slow the song down.
++                            if self.rate != spec.rate {
++                                check_rate(spec.rate)?;
++                                self.rate = spec.rate;
++                                self.resampler =
++                                    Resampler::new(spec.rate, SAMPLE_RATE, NUM_CHANNELS as usize);
++                                self.resampled_start_ms = None;
++                                self.resampled_frames = 0;
++                            }
 +                            // What is decoded counts, whatever the container says.
 +                            self.stereo_gains = (spec.channels.count() != NUM_CHANNELS as usize)
 +                                .then(|| stereo_gains(spec.channels));
                              self.sample_buffer.insert(SampleBuffer::new(duration, spec))
                          }
                      };
+@@ -340,6 +359,15 @@ impl AudioDecoder for SymphoniaDecoder {
+     }
+ }
+ 
++fn check_rate(rate: u32) -> DecoderResult<()> {
++    if (8000..=384000).contains(&rate) {
++        return Ok(());
++    }
++    Err(DecoderError::SymphoniaDecoder(format!(
++        "Unsupported sample rate: {rate}"
++    )))
++}
++
+ /// How much of each channel, in decoding order, goes to the left and the right.
+ ///
+ /// Mono plays at full level on both sides. A wider layout follows the usual
+@@ -438,6 +466,35 @@ mod tests {
+         packets
+     }
+ 
++    /// The rate field of an MPEG-4 file ends at 65,535 Hz. For a file above
++    /// it some encoders write half the rate there, others nothing.
++    #[test]
++    fn a_high_rate_m4a_plays_at_the_rate_it_is_decoded_at() {
++        let original = include_bytes!("testdata/alac-96000.m4a");
++        let entry = original
++            .windows(4)
++            .rposition(|name| name == b"stsd")
++            .and_then(|stsd| {
++                let alac = original[stsd..]
++                    .windows(4)
++                    .position(|name| name == b"alac")?;
++                Some(stsd + alac)
++            })
++            .unwrap();
++        for named in [0u32, 44100, 48000] {
++            let mut input = original.to_vec();
++            input[entry + 28..entry + 32].copy_from_slice(&(named << 16).to_be_bytes());
++            let mut hint = Hint::new();
++            hint.with_extension("m4a");
++            let mut decoder = SymphoniaDecoder::new(Cursor::new(input), hint).unwrap();
++            let frames: usize = decode_remaining(&mut decoder)
++                .iter()
++                .map(|(_, samples)| samples.len() / 2)
++                .sum();
++            assert_eq!(frames, 22050, "half a second, named {named} Hz");
++        }
++    }
++
+     #[test]
+     fn native_rate_flac_keeps_the_existing_decode_path() {
+         let mut decoder = decoder(44100);
+diff --git a/playback/src/decoder/testdata/README.md b/playback/src/decoder/testdata/README.md
+index 68f421a..f487d13 100644
+--- a/playback/src/decoder/testdata/README.md
++++ b/playback/src/decoder/testdata/README.md
+@@ -21,3 +21,10 @@ ffmpeg -f lavfi \
+   -i 'aevalsrc=0.25*sin(2*PI*440*t)|0.25*sin(2*PI*880*t):s=48000:d=0.25' \
+   -c:a flac -map_metadata -1 -fflags +bitexact -flags:a +bitexact stereo-48000.flac
+ ```
++
++`alac-96000.m4a` is half a second of silence at 96 kHz:
++
++```sh
++ffmpeg -f lavfi -i "anullsrc=r=96000:cl=stereo" -t 0.5 -c:a alac -sample_fmt s16p \
++  -map_metadata -1 -fflags +bitexact alac-96000.m4a
++```
+diff --git a/playback/src/decoder/testdata/alac-96000.m4a b/playback/src/decoder/testdata/alac-96000.m4a
+new file mode 100644
+index 0000000000000000000000000000000000000000..b774035c2450c604a4c6f814f39eaa737da66776
+GIT binary patch
+literal 1134
+zcmeHEu}Z^G6uoI3imlo~aLEuMgM*5QjzR^8E>0pixWv8`L-U%F_gc}ZOL6g!1iSbl
+zcJl)|7V5dLNs|;o-M#R*=iPgA&da$(WViKW@ABl_Au18)Kt&Sgn20Lv*!PL77b!fA
+z0ivyn#R-w2`SW}{na`YJ^}nAw^=p6XL^}m%a~_Vy<4H8bj^1Px4KNkT!M$M1vnYRJ
+zS5ty+Ds6g&3o0x3Mn>=*DnWBY$6g1`Tir35<=kMx2Hh+yQ(V#cLD%(#R-mx`Q0asU
+z3<>Xoa3n?Gq31}k^6%CI%CE!gck|`Jy$IukgH+V-rkL{;?xN{+Md<U4btHps8=$Ua
+zfz%a?x-DX#`yBj?T0ah*1W%Q|3xRKxR_QW$rs;)V3z@?_-JlX-!^?298I<dL>zlBe
+zsIf+eANY!Yh#aMjDU7*W#UNvFR)@$obn`mqeTzO_p!WovMh(FE!*MaYt#m6w=3wr9
+eoU^{r9`dR5O$Mahyx~|<?Dcx=%Q7kfw)zDi&7QXa
+
+literal 0
+HcmV?d00001
+
 diff --git a/playback/src/local_file.rs b/playback/src/local_file.rs
 index e96cbd6..b0beac5 100644
 --- a/playback/src/local_file.rs

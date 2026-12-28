@@ -5024,7 +5024,8 @@ impl App {
         if self.local.is_active() && !state.is_active() {
             self.poll_remote_soon();
         }
-        self.local = state;
+        let before = std::mem::replace(&mut self.local, state).track;
+        self.hand_spotify_song_to_soloist(before.map(|track| track.uri));
         if self.local.playback == Playback::Playing
             && !self.local.loading
             && self.local.error.is_none()
@@ -14307,7 +14308,15 @@ impl App {
         }
     }
 
-    fn transfer(&mut self, device_id: String) {
+    fn transfer(&mut self, mut device_id: String) {
+        // With Soloist on, this computer is Soloist: the built-in player
+        // only plays local files.
+        if Some(device_id.as_str()) == self.local_device_id.as_deref()
+            && self.builtin_yields_to_soloist()
+            && let Some(soloist) = &self.soloist_device_id
+        {
+            device_id = soloist.clone();
+        }
         self.note_playback_choice(Some(&device_id));
         self.transfer_started = Some(Instant::now());
         self.drop_held_requests();
@@ -15376,6 +15385,68 @@ impl App {
                 .track
                 .as_ref()
                 .is_some_and(|track| track.uri.starts_with(LOCAL_URI_PREFIX))
+    }
+
+    /// Hands a Spotify song the built-in player came to over to Soloist,
+    /// with what follows it: one queued after a local file, or chosen from
+    /// another device. Spotify may refuse the built-in player its audio key,
+    /// and then nothing plays. `before` is the song it played until now.
+    fn hand_spotify_song_to_soloist(&mut self, before: Option<String>) {
+        if !self.settings.soloist_enabled
+            || self.soloist_waiting()
+            || self.local_released
+            || !matches!(
+                self.local.playback,
+                Playback::Playing | Playback::Loading
+            )
+            // A local file is starting: the song is what played before it.
+            || self
+                .intent_track
+                .as_ref()
+                .is_some_and(|intent| is_local(&intent.uri))
+        {
+            return;
+        }
+        let Some(uri) = self
+            .local
+            .track
+            .as_ref()
+            .map(|track| track.uri.clone())
+            .filter(|uri| !uri.is_empty() && !is_local(uri))
+        else {
+            return;
+        };
+        let list = match (&self.segment_plan, &self.local_list) {
+            (Some(plan), _) => plan.segments[plan.index..]
+                .iter()
+                .flat_map(|segment| segment.uris.iter().cloned())
+                .collect(),
+            (None, Some(list)) => list.clone(),
+            (None, None) => Vec::new(),
+        };
+        let reached = |song: &str| list.iter().position(|held| held == song);
+        let follows = reached(&uri)
+            .or_else(|| reached(before.as_deref()?))
+            .map_or(list.len(), |at| at + 1);
+        let mut queued = std::mem::take(&mut self.manual_queue);
+        if let Some(at) = queued.iter().position(|song| *song == uri) {
+            queued.remove(at);
+        }
+        log::info!("the built-in player came to a Spotify song; Soloist plays it");
+        let position_ms = self.local.position_ms;
+        let uris = std::iter::once(uri)
+            .chain(queued)
+            .chain(list[follows..].iter().cloned())
+            .collect();
+        let mut request = PlayRequest::tracks(uris).starting_at_index(0);
+        self.segment_plan = self.segment_plan_for(&request, false);
+        if self.segment_plan.is_some() {
+            self.start_segment();
+            return;
+        }
+        request.position_ms = position_ms;
+        self.forced_play_target = Some(self.segment_target(false));
+        self.start_play(request, false);
     }
 
     /// With Soloist on, two players live on this computer, and Spotify does
@@ -32391,7 +32462,7 @@ mod tests {
         app.transfer_remote("own".into(), true);
         app.transfer("built-in".into());
         answer(&mut app);
-        assert!(app.selected_device.is_none());
+        assert_eq!(app.selected_device.as_deref(), Some("own"));
 
         // A device list that left it out was no choice.
         app.transfer_remote("own".into(), true);
@@ -32559,10 +32630,10 @@ mod tests {
         );
         app.remote = None;
 
-        // The built-in player, when asked for, is no fallback.
+        // Nor does the built-in player get Spotify's songs when asked for:
+        // this computer plays them on Soloist.
         app.transfer("built-in".into());
-        assert_eq!(app.target(), Target::Local);
-        app.local_transfer_sequence = None;
+        assert_eq!(app.target(), Target::Remote(Some("own".into())));
 
         app.clear_soloist_target();
         assert_eq!(app.target(), Target::Local);
@@ -34205,6 +34276,83 @@ mod tests {
             &ctx,
         );
         assert_eq!(app.segment_plan, None);
+        app.backend.shutdown();
+    }
+
+    /// The built-in player plays `uri`, or loads it.
+    fn builtin_state(uri: &str, playback: Playback) -> LocalState {
+        LocalState {
+            connected: true,
+            playback,
+            track: Some(crate::player::LocalTrack {
+                uri: uri.into(),
+                duration_ms: 200_000,
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_spotify_song_queued_after_a_local_file_goes_to_soloist() {
+        const OTHER: &str = "spotify:local:Artist:Album:Other:200";
+        let mut app = soloist_with_local_files(&[LOCAL_SONG, OTHER]);
+        let ctx = egui::Context::default();
+        app.apply(
+            Action::PlayUris {
+                uris: vec![LOCAL_SONG.into(), OTHER.into()],
+                index: 0,
+            },
+            &ctx,
+        );
+        app.handle_local(builtin_state(LOCAL_SONG, Playback::Playing));
+        assert_eq!(app.target(), Target::Local);
+        assert_eq!(app.segment_plan, None);
+        app.manual_queue = vec!["spotify:track:queued".into()];
+        app.intent_track = None;
+
+        app.handle_local(builtin_state("spotify:track:queued", Playback::Loading));
+        assert_eq!(app.target(), Target::Remote(Some("soloist".into())));
+        assert!(app.local_released);
+        assert!(app.manual_queue.is_empty());
+        let plan = app.segment_plan.clone().expect("the local files go on");
+        assert_eq!(plan.segments[0].uris, ["spotify:track:queued"]);
+        assert_eq!(plan.segments[1].uris, [OTHER]);
+
+        // What the built-in player still says does not start it again.
+        app.handle_local(builtin_state("spotify:track:queued", Playback::Loading));
+        assert_eq!(app.segment_plan.unwrap().started_at, plan.started_at);
+        app.backend.shutdown();
+    }
+
+    #[test]
+    fn a_local_file_starting_is_not_taken_for_the_song_before_it() {
+        let mut app = soloist_with_local_files(&[LOCAL_SONG]);
+        app.local = builtin_state("spotify:track:old", Playback::Paused);
+        app.apply(
+            Action::PlayUris {
+                uris: vec![LOCAL_SONG.into()],
+                index: 0,
+            },
+            &egui::Context::default(),
+        );
+        app.handle_local(builtin_state("spotify:track:old", Playback::Loading));
+        assert!(!app.local_released);
+        app.backend.shutdown();
+    }
+
+    #[test]
+    fn with_soloist_choosing_this_computer_chooses_soloist() {
+        let mut app = soloist_with_local_files(&[LOCAL_SONG]);
+        app.transfer("builtin".into());
+        assert_eq!(app.target(), Target::Remote(Some("soloist".into())));
+        assert_eq!(app.local_transfer_sequence, None);
+
+        // Without Soloist the built-in player is still what was chosen.
+        app.settings.soloist_enabled = false;
+        app.soloist_device_id = None;
+        app.transfer("builtin".into());
+        assert_eq!(app.selected_device, None);
         app.backend.shutdown();
     }
 

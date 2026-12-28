@@ -344,6 +344,11 @@ The Soloist API itself provides no PCM stream. OS audio processing does not
 establish which Spotify format was delivered, and is not advertised as
 bit-perfect or as a DRM workaround.
 
+A Spotify song that reaches the built-in player all the same, such as one
+queued after a local file or started from another device, goes to Soloist with
+the songs that follow it. Choosing this computer in the device list chooses
+Soloist too, unless a local file is playing.
+
 <span id="native-audio-preview"></span>
 
 ### Native audio {#native-audio}
